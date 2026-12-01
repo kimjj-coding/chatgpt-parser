@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { gameAudio } from './audio/gameAudio';
 import { SchoolScene } from './scenes/SchoolScene';
 import { BattleScene } from './scenes/BattleScene';
 
@@ -17,6 +18,35 @@ const config: Phaser.Types.Core.GameConfig = {
 };
 
 const game = new Phaser.Game(config);
+const musicToggle = document.getElementById('music-toggle');
+const effectsToggle = document.getElementById('effects-toggle');
+
+function updateAudioControls(): void {
+  if (musicToggle) {
+    const enabled = gameAudio.isMusicEnabled();
+    musicToggle.setAttribute('aria-pressed', String(enabled));
+    musicToggle.textContent = `♫ 음악 ${enabled ? '켜짐' : '꺼짐'}`;
+  }
+  if (effectsToggle) {
+    const enabled = gameAudio.isEffectsEnabled();
+    effectsToggle.setAttribute('aria-pressed', String(enabled));
+    effectsToggle.textContent = `♪ 효과음 ${enabled ? '켜짐' : '꺼짐'}`;
+  }
+}
+
+musicToggle?.addEventListener('click', () => {
+  gameAudio.unlock();
+  gameAudio.toggleMusic();
+  updateAudioControls();
+});
+effectsToggle?.addEventListener('click', () => {
+  gameAudio.unlock();
+  gameAudio.toggleEffects();
+  updateAudioControls();
+});
+document.addEventListener('keydown', () => gameAudio.unlock(), { capture: true, once: true });
+document.addEventListener('pointerdown', () => gameAudio.unlock(), { capture: true, once: true });
+
 game.events.once(Phaser.Core.Events.READY, () => {
   game.canvas.tabIndex = 0;
   game.canvas.setAttribute('role', 'application');

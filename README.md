@@ -10,7 +10,7 @@
 - 원작 장면·분기·대화 기능 기준: [undertale_start_to_undyne_dialogue_index_ko.md](undertale_start_to_undyne_dialogue_index_ko.md)
 - 창작 결정 워크북: [CREATIVE_DECISION_WORKBOOK.md](CREATIVE_DECISION_WORKBOOK.md)
 - 제작자 개입 및 직접 결정: [STORY_CONTROL_PANEL.md](STORY_CONTROL_PANEL.md)
-- 실행 가능한 게임: 이름 입력, 프롤로그, 방 이동, 조사·대화 선택지, 퍼즐, 체크포인트, 초반 전투
+- 실행 가능한 게임: 이름 입력, 프롤로그, 방 이동, 조사·대화 선택지, 퍼즐, 체크포인트, 초반 전투, 장면별 오리지널 신스 음악·효과음, 캐릭터·배경 애니메이션
 - 게임 로직·기술 심층 보고서: [docs/UNDERFAIL_SYSTEMS_TECHNICAL_REPORT.md](docs/UNDERFAIL_SYSTEMS_TECHNICAL_REPORT.md)
 - 기술 선택 및 외부 소스 정책: [docs/TECHNOLOGY_DECISION.md](docs/TECHNOLOGY_DECISION.md)
 - 구현 순서: [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md)

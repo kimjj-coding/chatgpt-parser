@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { gameAudio } from '../audio/gameAudio';
 import { openingDialogue, type DialogueBlock } from '../data/dialogue';
 import {
   createInitialState,
@@ -70,6 +71,7 @@ export class SchoolScene extends Phaser.Scene {
   private readonly puzzleOrder = [1, 2, 0];
   private switchIndicators: Phaser.GameObjects.Rectangle[] = [];
   private switchHallDoor?: Phaser.GameObjects.Rectangle;
+  private transitioning = false;
 
   constructor() {
     super('SchoolScene');
@@ -90,6 +92,8 @@ export class SchoolScene extends Phaser.Scene {
 
   create(): void {
     this.state = loadGameState();
+    this.transitioning = false;
+    this.cameras.main.fadeIn(180, 0, 0, 0);
     this.npcActors.clear();
     this.solidZones = [];
     this.switchIndicators = [];
@@ -103,6 +107,12 @@ export class SchoolScene extends Phaser.Scene {
     }
     const savedRoom = this.state.sceneId as RoomId;
     this.room = this.validRoom(savedRoom) ? savedRoom : 'title';
+    gameAudio.setTrack(
+      this.room === 'title' || this.room === 'prologue' || this.room === 'flower' ||
+      this.room === 'rescue'
+        ? 'opening'
+        : 'school',
+    );
     this.choiceTexts = [];
     this.nameBuffer = this.state.playerName || '';
     this.prologueIndex = this.state.prologueIndex || 0;
@@ -417,6 +427,7 @@ export class SchoolScene extends Phaser.Scene {
       }
     }
 
+    gameAudio.play('select');
     this.renderNameOptions();
   }
 
@@ -441,8 +452,16 @@ export class SchoolScene extends Phaser.Scene {
 
   private drawPrologueIllustration(index: number): void {
     this.prologueArt?.destroy(true);
-    const art = this.add.container(0, 0);
+    const art = this.add.container(0, 0).setAlpha(0).setScale(0.96);
     this.prologueArt = art;
+    this.tweens.add({
+      targets: art,
+      alpha: 1,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 320,
+      ease: 'Cubic.Out',
+    });
     const rect = (x: number, y: number, width: number, height: number, color: number) => {
       art.add(this.add.rectangle(x, y, width, height, color));
     };
@@ -527,7 +546,16 @@ export class SchoolScene extends Phaser.Scene {
       '그러나 학적과 성적 부진이 학교의 문을 닫게 했다.',
       '202X년, 풍화양상 중학교의 배정 통지서가 펼쳐진다.',
     ];
-    this.prologueText?.setText(panels[this.prologueIndex] ?? panels[panels.length - 1]);
+    if (!this.prologueText) return;
+    this.prologueText.setText(panels[this.prologueIndex] ?? panels[panels.length - 1]);
+    this.prologueText.setAlpha(0);
+    this.tweens.add({
+      targets: this.prologueText,
+      alpha: 1,
+      duration: 250,
+      delay: 80,
+      ease: 'Sine.Out',
+    });
   }
 
   private drawFlower(): void {
@@ -536,9 +564,20 @@ export class SchoolScene extends Phaser.Scene {
     for (let i = 0; i < 18; i += 1) {
       const x = 110 + (i % 6) * 148;
       const y = 210 + Math.floor(i / 6) * 62;
-      this.add.rectangle(x, y, 5, 18, 0x5f8f63);
-      this.add.rectangle(x - 8, y - 8, 18, 12, i % 3 === 0 ? 0xfde68a : 0x8bd3a3);
-      this.add.rectangle(x - 4, y - 12, 10, 10, i % 3 === 0 ? 0xeabf52 : 0x65b985);
+      this.add.rectangle(x, y + 5, 5, 18, 0x5f8f63);
+      const bloom = this.add.container(x - 4, y - 8, [
+        this.add.rectangle(0, 0, 18, 12, i % 3 === 0 ? 0xfde68a : 0x8bd3a3),
+        this.add.rectangle(4, -4, 10, 10, i % 3 === 0 ? 0xeabf52 : 0x65b985),
+      ]);
+      this.tweens.add({
+        targets: bloom,
+        angle: { from: -3, to: 3 },
+        duration: 1500 + (i % 5) * 190,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.inOut',
+        delay: (i % 6) * 110,
+      });
     }
     this.add.rectangle(80, 300, 18, 220, 0x1b2635).setStrokeStyle(3, 0x718096);
     this.add.rectangle(880, 300, 18, 220, 0x1b2635).setStrokeStyle(3, 0x718096);
@@ -778,8 +817,10 @@ export class SchoolScene extends Phaser.Scene {
       ? { x: savedPosition.x, y: savedPosition.y }
       : positions[this.room];
     this.player = this.add.rectangle(position.x, position.y, 22, 22, 0xf87171, 0);
+    this.player.setData('shadow', this.add.ellipse(position.x, position.y + 23, 24, 8, 0x10131c, 0.62));
     this.player.setData('sprite', this.add.image(position.x, position.y, 'player')
       .setDisplaySize(38, 56));
+    this.player.setData('facing', 1);
     this.player.setData('lastX', position.x);
     this.player.setData('lastY', position.y);
   }
@@ -808,6 +849,7 @@ export class SchoolScene extends Phaser.Scene {
       id === 'proggithub' ? 68 : id === 'dormitoriel' ? 76 : 80,
       id === 'proggithub' ? 88 : id === 'dormitoriel' ? 112 : 112,
     );
+    const shadow = this.add.ellipse(0, 48, 34, 9, 0x10131c, 0.55);
     const name = this.add.text(0, 52, label, {
       color: '#f8fafc',
       backgroundColor: '#111827',
@@ -815,8 +857,16 @@ export class SchoolScene extends Phaser.Scene {
       fontFamily: 'monospace',
       fontSize: '13px',
     }).setOrigin(0.5);
-    const actor = this.add.container(x, y, [body, name]);
+    const actor = this.add.container(x, y, [shadow, body, name]);
     this.npcActors.set(id, actor);
+    this.tweens.add({
+      targets: body,
+      y: { from: -1, to: -5 },
+      duration: Phaser.Math.Between(900, 1400),
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut',
+    });
     const patrol = id === 'bully' || id === 'ranked'
       ? 24
       : id === 'dormitoriel' || id === 'nerd'
@@ -825,18 +875,21 @@ export class SchoolScene extends Phaser.Scene {
     this.tweens.add({
       targets: actor,
       x: { from: x - patrol, to: x + patrol },
-      duration: Phaser.Math.Between(1700, 2500),
+      duration: Phaser.Math.Between(3200, 4300),
       yoyo: true,
       repeat: -1,
       ease: 'Sine.inOut',
+      onUpdate: () => body.setFlipX(actor.x < x),
     });
   }
 
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
     if (Phaser.Input.Keyboard.JustDown(this.resetKey)) {
       this.resetGame();
       return;
     }
+    if (this.transitioning) return;
+    this.animatePlayer(time, false);
     if (this.room === 'title') {
       this.prompt?.setText('');
       this.prompt?.setVisible(false);
@@ -923,10 +976,16 @@ export class SchoolScene extends Phaser.Scene {
     }
 
     const frameScale = delta / 16.667;
-    if (this.cursors.left.isDown) this.move(-2.6 * frameScale, 0);
-    if (this.cursors.right.isDown) this.move(2.6 * frameScale, 0);
-    if (this.cursors.up.isDown) this.move(0, -2.6 * frameScale);
-    if (this.cursors.down.isDown) this.move(0, 2.6 * frameScale);
+    const moveX = Number(this.cursors.right.isDown) - Number(this.cursors.left.isDown);
+    const moveY = Number(this.cursors.down.isDown) - Number(this.cursors.up.isDown);
+    const movementLength = Math.hypot(moveX, moveY) || 1;
+    const moved = moveX !== 0 || moveY !== 0
+      ? this.move(
+        moveX / movementLength * 2.6 * frameScale,
+        moveY / movementLength * 2.6 * frameScale,
+      )
+      : false;
+    this.animatePlayer(time, moved);
     if (this.checkRandomEncounter()) return;
 
     if (this.room === 'nerd' && !this.state.flags.nerdFirstEncounter &&
@@ -994,6 +1053,14 @@ export class SchoolScene extends Phaser.Scene {
           if (nearSwitch === expected) {
             this.state.puzzleProgress = progress + 1;
             this.switchIndicators[nearSwitch]?.setFillStyle(0x22c55e);
+            this.tweens.add({
+              targets: this.switchIndicators[nearSwitch],
+              scale: { from: 0.7, to: 1.35 },
+              alpha: { from: 0.5, to: 1 },
+              duration: 180,
+              yoyo: true,
+              ease: 'Back.Out',
+            });
             if (this.state.puzzleProgress >= this.puzzleOrder.length) {
               this.state.flags.switchHallSolved = true;
               this.state.puzzleProgress = 0;
@@ -1142,7 +1209,7 @@ export class SchoolScene extends Phaser.Scene {
     this.time.delayedCall(650, () => this.startEncounter('nerd_first'));
   }
 
-  private move(dx: number, dy: number): void {
+  private move(dx: number, dy: number): boolean {
     const previousX = this.player.x;
     const previousY = this.player.y;
     const nextX = Phaser.Math.Clamp(this.player.x + dx, 86, 874);
@@ -1165,13 +1232,31 @@ export class SchoolScene extends Phaser.Scene {
         candidateY = previousY;
       }
     }
+    if (candidateX === previousX && candidateY === previousY) return false;
     this.player.x = candidateX;
     this.player.y = candidateY;
+    if (dx !== 0) this.player.setData('facing', dx < 0 ? -1 : 1);
+    gameAudio.play('step');
     this.walkedSinceEncounter += Phaser.Math.Distance.Between(
       previousX, previousY, this.player.x, this.player.y,
     );
+    return true;
+  }
+
+  private animatePlayer(time: number, walking: boolean): void {
+    if (!this.player?.active) return;
     const sprite = this.player.getData('sprite') as Phaser.GameObjects.Image | undefined;
-    sprite?.setPosition(this.player.x, this.player.y);
+    const shadow = this.player.getData('shadow') as Phaser.GameObjects.Ellipse | undefined;
+    if (!sprite) return;
+    const phase = time / (walking ? 68 : 420);
+    const bounce = walking ? Math.abs(Math.sin(phase)) : Math.sin(phase);
+    sprite.setPosition(this.player.x, this.player.y - (walking ? bounce * 3.2 : bounce));
+    sprite.setFlipX(this.player.getData('facing') < 0);
+    sprite.setAngle(walking ? Math.sin(phase) * 2.5 : Math.sin(phase) * 0.5);
+    sprite.setDisplaySize(38 * (1 + bounce * 0.018), 56 * (1 - bounce * 0.025));
+    shadow?.setPosition(this.player.x, this.player.y + 23)
+      .setScale(1 - bounce * 0.12)
+      .setAlpha(0.62 - bounce * 0.08);
   }
 
   private atSideDoor(): boolean {
@@ -1219,8 +1304,10 @@ export class SchoolScene extends Phaser.Scene {
   }
 
   private confirmPressed(): boolean {
-    return Phaser.Input.Keyboard.JustDown(this.confirmKey) ||
+    const pressed = Phaser.Input.Keyboard.JustDown(this.confirmKey) ||
       Phaser.Input.Keyboard.JustDown(this.enterKey);
+    if (pressed) gameAudio.play('confirm');
+    return pressed;
   }
 
   private nearbyNpc(): NpcId | undefined {
@@ -1294,6 +1381,7 @@ export class SchoolScene extends Phaser.Scene {
     if (this.choiceMode) {
       if (Phaser.Input.Keyboard.JustDown(this.cursors.up!) ||
         Phaser.Input.Keyboard.JustDown(this.cursors.left!)) {
+        gameAudio.play('select');
         this.selectedChoice =
           (this.selectedChoice - 1 + this.activeBlock.choices!.length) %
           this.activeBlock.choices!.length;
@@ -1301,6 +1389,7 @@ export class SchoolScene extends Phaser.Scene {
       }
       if (Phaser.Input.Keyboard.JustDown(this.cursors.down!) ||
         Phaser.Input.Keyboard.JustDown(this.cursors.right!)) {
+        gameAudio.play('select');
         this.selectedChoice =
           (this.selectedChoice + 1) % this.activeBlock.choices!.length;
         this.renderChoices();
@@ -1439,6 +1528,7 @@ export class SchoolScene extends Phaser.Scene {
   }
 
   private changeRoom(room: RoomId, spawn?: { x: number; y: number }): void {
+    if (this.transitioning) return;
     const defaultSpawn: Partial<Record<RoomId, { x: number; y: number }>> = {
       welfare: { x: 130, y: 350 },
       switch_hall: { x: 130, y: 350 },
@@ -1463,10 +1553,16 @@ export class SchoolScene extends Phaser.Scene {
     this.walkedSinceEncounter = 0;
     this.encounterStepTarget = Phaser.Math.Between(10, 20) * 18;
     this.registry.set('completedEncounter', undefined);
-    this.scene.restart();
+    this.transitioning = true;
+    gameAudio.play('interact');
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.scene.restart();
+    });
+    this.cameras.main.fadeOut(180, 0, 0, 0);
   }
 
   private returnToPreviousRoom(): void {
+    if (this.transitioning) return;
     const fallback: Partial<Record<RoomId, WorldPosition>> = {
       welfare: { sceneId: 'rescue', x: 820, y: 350 },
       switch_hall: { sceneId: 'welfare', x: 840, y: 350 },
@@ -1492,10 +1588,16 @@ export class SchoolScene extends Phaser.Scene {
     };
     saveGameState(this.state);
     this.walkedSinceEncounter = 0;
-    this.scene.restart();
+    this.transitioning = true;
+    gameAudio.play('interact');
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.scene.restart();
+    });
+    this.cameras.main.fadeOut(180, 0, 0, 0);
   }
 
   private startEncounter(id: EncounterId): void {
+    if (this.transitioning) return;
     this.state.encounterReturn = {
       sceneId: this.room,
       x: this.player.x,
@@ -1504,7 +1606,12 @@ export class SchoolScene extends Phaser.Scene {
     this.state.spawnPosition = this.state.encounterReturn;
     saveGameState(this.state);
     this.registry.set('encounterId', id);
-    this.scene.start('BattleScene');
+    this.transitioning = true;
+    gameAudio.play('interact');
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.scene.start('BattleScene');
+    });
+    this.cameras.main.fadeOut(220, 0, 0, 0);
   }
 
   private openStatus(): void {
@@ -1560,10 +1667,15 @@ export class SchoolScene extends Phaser.Scene {
   }
 
   private resetGame(): void {
+    if (this.transitioning) return;
     this.state = createInitialState();
     saveGameState(this.state);
     this.registry.set('completedEncounter', undefined);
     this.registry.set('encounterId', undefined);
-    this.scene.restart();
+    this.transitioning = true;
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.scene.restart();
+    });
+    this.cameras.main.fadeOut(180, 0, 0, 0);
   }
 }

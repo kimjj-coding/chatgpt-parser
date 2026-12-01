@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { gameAudio } from '../audio/gameAudio';
 import { loadGameState, saveGameState } from '../state/gameState';
 
 type EncounterId =
@@ -26,6 +27,7 @@ export class BattleScene extends Phaser.Scene {
   private fightDirection = 1;
   private heart!: Phaser.GameObjects.Text;
   private enemy!: Phaser.GameObjects.Rectangle;
+  private enemySprite?: Phaser.GameObjects.Image;
   private statusText!: Phaser.GameObjects.Text;
   private messageText!: Phaser.GameObjects.Text;
   private menuTexts: Phaser.GameObjects.Text[] = [];
@@ -79,6 +81,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.cameras.main.fadeIn(180, 0, 0, 0);
+    gameAudio.setTrack('battle');
     this.encounter = (this.registry.get('encounterId') as EncounterId) || 'bully_tutorial';
     this.phase = this.encounter === 'bully_tutorial' ? 'bully_intro' : 'menu';
     this.selectedMenu = 0;
@@ -121,7 +125,15 @@ export class BattleScene extends Phaser.Scene {
           ? 'battle-proggithub'
           : 'battle-nerd';
     this.enemy = this.add.rectangle(480, 136, 78, 78, 0x090b12, 0);
-    this.add.image(480, 148, battleSprite).setDisplaySize(100, 134);
+    this.enemySprite = this.add.image(480, 148, battleSprite).setDisplaySize(100, 134);
+    this.tweens.add({
+      targets: this.enemySprite,
+      y: { from: 145, to: 151 },
+      duration: 1100,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut',
+    });
     this.add.text(480, 230, this.encounterEnemyName(), {
       color: '#f8fafc',
       backgroundColor: '#111827',
@@ -192,6 +204,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (this.phase !== 'pattern') return;
 
+    this.heart.setScale(1 + Math.sin(time * 0.008) * 0.07);
     const frameScale = delta / 16.667;
     if (this.cursors.left.isDown) this.heart.x -= 3.1 * frameScale;
     if (this.cursors.right.isDown) this.heart.x += 3.1 * frameScale;
@@ -214,6 +227,24 @@ export class BattleScene extends Phaser.Scene {
         this.hp = Math.max(0, this.hp - 5);
         this.invulnerableUntil = time + 650;
         this.updateStatus();
+        gameAudio.play('damage');
+        this.cameras.main.shake(120, 0.006);
+        this.tweens.add({
+          targets: this.heart,
+          alpha: { from: 0.25, to: 1 },
+          duration: 65,
+          repeat: 3,
+          yoyo: true,
+          onComplete: () => this.heart.setAlpha(1),
+        });
+        this.tweens.add({
+          targets: this.enemySprite,
+          x: { from: 480, to: 488 },
+          duration: 55,
+          repeat: 3,
+          yoyo: true,
+          ease: 'Linear',
+        });
         if (this.hp === 0) this.handleDefeat();
       }
     }
@@ -226,8 +257,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private confirmPressed(): boolean {
-    return Phaser.Input.Keyboard.JustDown(this.confirmKey) ||
+    const pressed = Phaser.Input.Keyboard.JustDown(this.confirmKey) ||
       Phaser.Input.Keyboard.JustDown(this.enterKey);
+    if (pressed) gameAudio.play('confirm');
+    return pressed;
   }
 
   private renderMenu(): void {
@@ -267,6 +300,7 @@ export class BattleScene extends Phaser.Scene {
 
   private beginFight(): void {
     this.phase = 'fight';
+    gameAudio.play('attack');
     this.clearMenu();
     this.messageText.setText('조준 마커의 위치를 선택해 공격한다.');
     this.fightTarget = this.add.rectangle(480, 370, 500, 24, 0x1f2937)
@@ -286,6 +320,7 @@ export class BattleScene extends Phaser.Scene {
       this.fightDirection = 1;
     }
     if (!this.confirmPressed()) return;
+    gameAudio.play('attack');
 
     if (this.encounter === 'ranked_first') {
       this.fightMarker.destroy();
@@ -319,11 +354,13 @@ export class BattleScene extends Phaser.Scene {
   private updateMenu(): void {
     if (Phaser.Input.Keyboard.JustDown(this.cursors.left!) ||
       Phaser.Input.Keyboard.JustDown(this.cursors.up!)) {
+      gameAudio.play('select');
       this.selectedMenu = (this.selectedMenu + 3) % 4;
       this.renderMenu();
     }
     if (Phaser.Input.Keyboard.JustDown(this.cursors.right!) ||
       Phaser.Input.Keyboard.JustDown(this.cursors.down!)) {
+      gameAudio.play('select');
       this.selectedMenu = (this.selectedMenu + 1) % 4;
       this.renderMenu();
     }
@@ -363,6 +400,7 @@ export class BattleScene extends Phaser.Scene {
     this.hp = Math.min(20, this.hp + 8);
     state.flags.candy = false;
     saveGameState(state);
+    gameAudio.play('heal');
     this.updateStatus();
     this.messageText.setText('사탕을 먹었다. 조금 기운이 난다.');
     if (this.encounter === 'ranked_first') this.finishRanked('사탕을 꺼냈다');
@@ -400,6 +438,7 @@ export class BattleScene extends Phaser.Scene {
     const entries = state.flags.candy ? 2 : 1;
     if (Phaser.Input.Keyboard.JustDown(this.cursors.up!) ||
       Phaser.Input.Keyboard.JustDown(this.cursors.down!)) {
+      gameAudio.play('select');
       this.selectedItem = (this.selectedItem + 1) % entries;
       this.itemTexts.forEach((text, index) => {
         text.setText(`${index === this.selectedItem ? '▶ ' : '  '}${state.flags.candy
@@ -467,11 +506,13 @@ export class BattleScene extends Phaser.Scene {
 
   private updateAct(): void {
     if (Phaser.Input.Keyboard.JustDown(this.cursors.up!)) {
+      gameAudio.play('select');
       this.selectedAct =
         (this.selectedAct - 1 + this.actLabels().length) % this.actLabels().length;
       this.renderActs();
     }
     if (Phaser.Input.Keyboard.JustDown(this.cursors.down!)) {
+      gameAudio.play('select');
       this.selectedAct =
         (this.selectedAct + 1) % this.actLabels().length;
       this.renderActs();
@@ -650,17 +691,27 @@ export class BattleScene extends Phaser.Scene {
     this.phase = 'result';
     this.clearBullets();
     this.clearPatternHelp();
+    gameAudio.play('interact');
+    this.tweens.add({
+      targets: this.enemySprite,
+      x: 650,
+      angle: 18,
+      alpha: 0,
+      duration: 520,
+      ease: 'Cubic.In',
+    });
     this.messageText.setText('도미토리엘이 개입해 불리를 물리친다.');
     const state = loadGameState();
     state.flags.bullyTutorial = true;
     state.sceneId = 'rescue';
     saveGameState(state);
     this.registry.set('completedEncounter', 'bully_tutorial');
-    this.time.delayedCall(2200, () => this.scene.start('SchoolScene'));
+    this.transitionToSchool(2200);
   }
 
   private finishRanked(action: string): void {
     this.phase = 'result';
+    gameAudio.play('interact');
     this.clearMenu();
     this.actTexts.forEach((text) => text.destroy());
     this.actTexts = [];
@@ -674,19 +725,28 @@ export class BattleScene extends Phaser.Scene {
     };
     this.messageText.setText(outcome[action] ??
       '전교 2등은 책을 챙겨 서둘러 복도를 빠져나간다.');
+    this.tweens.add({
+      targets: this.enemySprite,
+      x: 700,
+      alpha: 0,
+      duration: 600,
+      delay: 250,
+      ease: 'Sine.In',
+    });
     const state = loadGameState();
     state.flags.rankedFirstEncounter = true;
     state.sceneId = 'hallway';
     if (state.encounterReturn) state.spawnPosition = state.encounterReturn;
     saveGameState(state);
     this.registry.set('completedEncounter', 'ranked_first');
-    this.time.delayedCall(1500, () => this.scene.start('SchoolScene'));
+    this.transitionToSchool(1500);
   }
 
   private finishRandomProggithub(forced = false): void {
     this.phase = 'result';
     this.clearMenu();
     this.clearBullets();
+    gameAudio.play('interact');
     this.messageText.setText(forced
       ? '프로깃허브는 더 버티지 못하고 길을 비킨다.'
       : '프로깃허브가 길을 비켜 준다.');
@@ -697,12 +757,21 @@ export class BattleScene extends Phaser.Scene {
       state.spawnPosition = state.encounterReturn;
     }
     saveGameState(state);
-    this.time.delayedCall(1100, () => this.scene.start('SchoolScene'));
+    this.transitionToSchool(1100);
   }
 
   private finishNerd(attacked = false): void {
     this.phase = 'result';
     this.clearBullets();
+    gameAudio.play('interact');
+    this.tweens.add({
+      targets: this.enemySprite,
+      x: attacked ? 420 : 540,
+      angle: attacked ? -12 : 0,
+      duration: 360,
+      yoyo: true,
+      ease: 'Sine.Out',
+    });
     this.messageText.setText(attacked
       ? '너드스타블룩은 크게 휘청인다. 잠시 뒤, 네가 걱정할까 봐 아픈 척했다며 머쓱하게 길을 비킨다.'
       : '너드스타블룩은 책 이야기를 마치고 조심스럽게 길을 비킨다.');
@@ -713,12 +782,14 @@ export class BattleScene extends Phaser.Scene {
     if (state.encounterReturn) state.spawnPosition = state.encounterReturn;
     saveGameState(state);
     this.registry.set('completedEncounter', 'nerd_first');
-    this.time.delayedCall(2200, () => this.scene.start('SchoolScene'));
+    this.transitionToSchool(2200);
   }
 
   private handleDefeat(): void {
     if (this.phase === 'result') return;
     this.phase = 'result';
+    gameAudio.play('damage');
+    this.cameras.main.shake(400, 0.012);
     this.clearBullets();
     this.clearPatternHelp();
     this.messageText.setText('의식이 흐려진다. 잠시 뒤 기록된 장소에서 눈을 뜬다.');
@@ -736,7 +807,19 @@ export class BattleScene extends Phaser.Scene {
         state.sceneId = 'flower';
       }
       saveGameState(state);
-      this.scene.start('SchoolScene');
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.scene.start('SchoolScene');
+      });
+      this.cameras.main.fadeOut(220, 0, 0, 0);
+    });
+  }
+
+  private transitionToSchool(delay: number): void {
+    this.time.delayedCall(delay, () => {
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.scene.start('SchoolScene');
+      });
+      this.cameras.main.fadeOut(220, 0, 0, 0);
     });
   }
 

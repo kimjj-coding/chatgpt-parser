@@ -6,6 +6,10 @@
     <title>UNDERFAIL</title>
   </head>
   <body>
+    <div id="audio-controls" role="group" aria-label="오디오 설정">
+      <button id="music-toggle" type="button" aria-pressed="true">♫ 음악 켜짐</button>
+      <button id="effects-toggle" type="button" aria-pressed="true">♪ 효과음 켜짐</button>
+    </div>
     <div id="game"></div>
     <div id="save-alert" role="alert" aria-live="assertive" hidden>
       저장 공간에 기록하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.
@@ -64,6 +68,36 @@
         font-weight: 700;
         cursor: pointer;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      }
+
+      #audio-controls {
+        position: fixed;
+        z-index: 20;
+        top: 10px;
+        left: 12px;
+        display: flex;
+        gap: 6px;
+      }
+
+      #audio-controls button {
+        min-height: 36px;
+        padding: 0 10px;
+        border: 2px solid #64748b;
+        border-radius: 4px;
+        background: #18202d;
+        color: #e2e8f0;
+        font: 13px monospace;
+        cursor: pointer;
+      }
+
+      #audio-controls button[aria-pressed='false'] {
+        color: #94a3b8;
+        background: #10131c;
+      }
+
+      #audio-controls button:focus-visible {
+        outline: 3px solid #fde68a;
+        outline-offset: 2px;
       }
 
       #save-alert {
