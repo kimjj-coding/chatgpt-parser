@@ -59,9 +59,11 @@ export class SchoolScene extends Phaser.Scene {
   private nameCursor = 0;
   private nameOptionTexts: Phaser.GameObjects.Text[] = [];
   private prologueText?: Phaser.GameObjects.Text;
+  private prologueArt?: Phaser.GameObjects.Container;
   private prologueIndex = 0;
   private resetKey!: Phaser.Input.Keyboard.Key;
   private npcActors = new Map<NpcId, Phaser.GameObjects.Container>();
+  private solidZones: Phaser.Geom.Rectangle[] = [];
   private walkedSinceEncounter = 0;
   private encounterStepTarget = 0;
   private nerdAmbushPending = false;
@@ -89,6 +91,7 @@ export class SchoolScene extends Phaser.Scene {
   create(): void {
     this.state = loadGameState();
     this.npcActors.clear();
+    this.solidZones = [];
     this.switchIndicators = [];
     this.switchHallDoor = undefined;
     this.nerdAmbushPending = false;
@@ -183,9 +186,22 @@ export class SchoolScene extends Phaser.Scene {
       return;
     }
     this.add.rectangle(480, 270, 960, 540, 0x0d121b);
-    this.add.rectangle(480, 133, 960, 122, 0x263344);
+    const palette: Partial<Record<RoomId, { wall: number; floor: number; trim: number }>> = {
+      bully_room: { wall: 0x382d43, floor: 0x49384b, trim: 0x96758e },
+      gate: { wall: 0x26384b, floor: 0x3c4d5b, trim: 0x8c9cab },
+      welfare: { wall: 0x34433f, floor: 0x48534b, trim: 0xb59b6d },
+      switch_hall: { wall: 0x33394d, floor: 0x414458, trim: 0x8e8ab3 },
+      practice: { wall: 0x263e4b, floor: 0x3b5155, trim: 0x76a1a0 },
+      rest: { wall: 0x3c4038, floor: 0x4c5043, trim: 0xb1a278 },
+      supply: { wall: 0x40382e, floor: 0x514638, trim: 0xb49160 },
+      hallway: { wall: 0x303b49, floor: 0x414c58, trim: 0x8795a7 },
+      nerd: { wall: 0x34404c, floor: 0x45515c, trim: 0x91a3b6 },
+      rescue: { wall: 0x3b3934, floor: 0x4a4940, trim: 0xb9a777 },
+    };
+    const colors = palette[this.room] ?? { wall: 0x263344, floor: 0x45515d, trim: 0x8a7554 };
+    this.add.rectangle(480, 133, 960, 122, colors.wall);
     this.add.rectangle(480, 193, 960, 4, 0x141d2a);
-    this.add.rectangle(480, 307, 960, 266, 0x45515d);
+    this.add.rectangle(480, 307, 960, 266, colors.floor);
     for (let x = 0; x <= 960; x += 64) {
       this.add.rectangle(x, 320, 2, 242, 0x34404b, 0.9);
       this.add.rectangle(x + 32, 259, 1, 120, 0x606b73, 0.55);
@@ -193,12 +209,14 @@ export class SchoolScene extends Phaser.Scene {
     }
     this.add.rectangle(480, 197, 960, 8, 0x1b2532);
     this.add.rectangle(480, 447, 960, 17, 0x242f3c);
-    this.add.rectangle(480, 439, 960, 3, 0x8a7554);
-    for (let x = 90; x < 900; x += 202) {
-      this.add.rectangle(x, 126, 106, 75, 0x152333).setStrokeStyle(5, 0x536273);
-      this.add.rectangle(x, 126, 92, 61, 0x587383);
-      this.add.rectangle(x, 126, 3, 61, 0xb4a27c);
-      this.add.rectangle(x, 126, 92, 3, 0xb4a27c);
+    this.add.rectangle(480, 439, 960, 3, colors.trim);
+    if (this.room !== 'supply' && this.room !== 'switch_hall') {
+      for (let x = 90; x < 900; x += 202) {
+        this.add.rectangle(x, 126, 106, 75, 0x152333).setStrokeStyle(5, 0x536273);
+        this.add.rectangle(x, 126, 92, 61, 0x587383);
+        this.add.rectangle(x, 126, 3, 61, 0xb4a27c);
+        this.add.rectangle(x, 126, 92, 3, 0xb4a27c);
+      }
     }
     this.add.rectangle(480, 46, 960, 92, 0x101722);
     this.add.rectangle(480, 90, 960, 3, 0x6a587b);
@@ -222,6 +240,78 @@ export class SchoolScene extends Phaser.Scene {
     if (this.room === 'supply') this.drawSupply();
     if (this.room === 'hallway') this.drawHallway();
     if (this.room === 'nerd') this.drawNerd();
+    this.drawRoomDetails();
+  }
+
+  private drawRoomDetails(): void {
+    if (this.room === 'welfare') {
+      this.add.rectangle(478, 214, 176, 12, 0x8c785a);
+      this.add.rectangle(390, 240, 32, 54, 0x684d3c).setStrokeStyle(2, 0xa5815d);
+      this.add.rectangle(565, 240, 32, 54, 0x684d3c).setStrokeStyle(2, 0xa5815d);
+      this.add.rectangle(130, 414, 74, 16, 0x34433f);
+      this.add.rectangle(130, 401, 38, 6, 0x608466);
+      this.add.rectangle(130, 393, 26, 6, 0x76a17b);
+      this.add.text(720, 340, '상담실', {
+        color: '#b9c9d4', fontFamily: 'monospace', fontSize: '11px',
+      }).setOrigin(0.5);
+    } else if (this.room === 'switch_hall') {
+      for (let x = 340; x <= 680; x += 34) {
+        this.add.rectangle(x, 390, 20, 6, x % 68 === 0 ? 0x9084a8 : 0x665f79, 0.8);
+      }
+      this.add.rectangle(480, 210, 700, 4, 0x817998, 0.6);
+      this.add.text(480, 118, '표시를 따라 차례대로 이동하세요', {
+        color: '#c4bfd4', fontFamily: 'monospace', fontSize: '13px',
+      }).setOrigin(0.5);
+    } else if (this.room === 'practice') {
+      this.add.rectangle(480, 219, 320, 86, 0x1d343a).setStrokeStyle(4, 0x7ca3a0);
+      this.add.text(480, 218, '모의 조우 실습', {
+        color: '#c4d6ce', fontFamily: 'monospace', fontSize: '14px',
+      }).setOrigin(0.5);
+      for (const x of [390, 590]) {
+        this.add.rectangle(x, 335, 54, 12, 0x4c5a58);
+        this.add.rectangle(x, 350, 8, 24, 0x313d3c);
+      }
+    } else if (this.room === 'rest') {
+      this.add.rectangle(780, 386, 124, 54, 0x5c4c42).setStrokeStyle(3, 0xae9271);
+      this.add.rectangle(780, 364, 124, 18, 0x7c6250);
+      this.add.rectangle(730, 420, 10, 28, 0x392f2a);
+      this.add.rectangle(830, 420, 10, 28, 0x392f2a);
+      this.add.rectangle(200, 397, 72, 22, 0x526d54);
+      this.add.rectangle(200, 377, 34, 24, 0x6d9069);
+      this.add.rectangle(185, 415, 102, 14, 0x594a3d);
+    } else if (this.room === 'supply') {
+      for (const x of [170, 790]) {
+        this.add.rectangle(x, 275, 104, 132, 0x4d4034).setStrokeStyle(3, 0xa8875e);
+        for (const y of [236, 274, 312]) {
+          this.add.rectangle(x, y, 92, 5, 0xb99b6f);
+          this.add.rectangle(x - 22, y - 10, 22, 14, 0x897251);
+          this.add.rectangle(x + 16, y - 11, 24, 16, 0x6e6250);
+        }
+      }
+      this.add.text(480, 374, '교실 비품 · 수업 자료', {
+        color: '#c5b18c', fontFamily: 'monospace', fontSize: '12px',
+      }).setOrigin(0.5);
+    } else if (this.room === 'hallway' || this.room === 'nerd') {
+      for (const x of [180, 365, 550, 735]) {
+        this.add.rectangle(x, 206, 112, 42, 0x263542).setStrokeStyle(2, 0x728294);
+        this.add.rectangle(x, 204, 74, 4, 0xa9a27e);
+        this.add.text(x, 218, `${this.room === 'nerd' ? '도서' : '교실'} ${Math.floor(x / 10)}`, {
+          color: '#cbd5e1', fontFamily: 'monospace', fontSize: '10px',
+        }).setOrigin(0.5);
+      }
+      if (this.room === 'nerd') {
+        this.add.rectangle(765, 300, 112, 96, 0x493b32).setStrokeStyle(3, 0xa28668);
+        for (let y = 266; y <= 330; y += 24) {
+          this.add.rectangle(765, y, 96, 4, 0xb09068);
+        }
+        for (const [x, y, color] of [
+          [735, 253, 0x6d7f9a], [765, 253, 0x8d694f], [795, 253, 0x64775f],
+          [748, 277, 0x9b7856], [780, 277, 0x777397], [760, 301, 0x6a8292],
+        ]) {
+          this.add.rectangle(x, y, 18, 20, color);
+        }
+      }
+    }
   }
 
   private title(): string {
@@ -318,33 +408,126 @@ export class SchoolScene extends Phaser.Scene {
         : lastRowStart + Math.min(column, lastRowCount - 1);
     } else {
       const next = this.nameCursor + columns;
-      this.nameCursor = row < rows - 1 && next < options.length ? next : column;
+      if (row < rows - 1 && next < options.length) {
+        this.nameCursor = next;
+      } else if (row < rows - 1) {
+        this.nameCursor = lastRowStart + Math.min(column, lastRowCount - 1);
+      } else {
+        this.nameCursor = column;
+      }
     }
 
     this.renderNameOptions();
   }
 
   private drawPrologue(): void {
-    const panels = [
-      '꿈을 향해 나아가는 학생이, 그 꿈 위에 함께하는 학교가 있었다.',
-      '많은 학생의 꿈이 함께하는 합주곡 혼합고등학교.',
-      '그러나 학적과 성적 부진이 학교의 문을 닫게 했다.',
-      '202X년, 풍화양상 중학교의 배정 통지서가 펼쳐진다.',
-    ];
     this.add.text(480, 115, '프롤로그', {
       color: '#94a3b8',
       fontFamily: 'monospace',
       fontSize: '16px',
     }).setOrigin(0.5);
     this.add.rectangle(480, 285, 780, 250, 0x1f2937).setStrokeStyle(3, 0x64748b);
-    this.prologueText = this.add.text(480, 285, panels[this.prologueIndex] || panels[panels.length - 1], {
+    this.drawPrologueIllustration(this.prologueIndex);
+    this.prologueText = this.add.text(650, 285, '', {
       color: '#f8fafc',
       fontFamily: 'monospace',
-      fontSize: '22px',
-      align: 'center',
-      wordWrap: { width: 700 },
+      fontSize: '20px',
+      align: 'left',
+      wordWrap: { width: 325 },
       lineSpacing: 10,
     }).setOrigin(0.5);
+    this.updateProloguePanel();
+  }
+
+  private drawPrologueIllustration(index: number): void {
+    this.prologueArt?.destroy(true);
+    const art = this.add.container(0, 0);
+    this.prologueArt = art;
+    const rect = (x: number, y: number, width: number, height: number, color: number) => {
+      art.add(this.add.rectangle(x, y, width, height, color));
+    };
+    const text = (x: number, y: number, value: string, color: string, size: string) => {
+      art.add(this.add.text(x, y, value, {
+        color, fontFamily: 'monospace', fontSize: size,
+      }).setOrigin(0.5));
+    };
+    const card = (color: number) => {
+      rect(320, 285, 340, 174, color);
+      const border = this.add.rectangle(320, 285, 340, 174, 0x000000, 0)
+        .setStrokeStyle(2, 0x8c8a83);
+      art.add(border);
+    };
+
+    if (index === 0) {
+      card(0x9bb7bd);
+      rect(320, 306, 174, 86, 0xede0bd);
+      rect(320, 283, 188, 12, 0x5d6570);
+      rect(320, 265, 150, 25, 0xb9a987);
+      rect(320, 245, 112, 16, 0xc6b58f);
+      for (const [x, y] of [[266, 270], [299, 270], [334, 270], [367, 270], [282, 244], [320, 244], [358, 244]]) {
+        rect(x, y, 10, 12, 0x5c8290);
+      }
+      rect(320, 365, 340, 14, 0x607a55);
+      for (const [x, color] of [[256, 0x596f8a], [290, 0x8b5969], [326, 0x667f63], [361, 0x9a7954]]) {
+        rect(x, 345, 14, 24, color);
+        rect(x, 329, 15, 11, 0xd4aa83);
+      }
+      text(320, 214, '합주곡 혼합고등학교', '#172434', '13px');
+      text(390, 240, '♪', '#985d64', '24px');
+    } else if (index === 1) {
+      card(0x655e57);
+      rect(320, 285, 302, 136, 0xb2a58a);
+      rect(320, 252, 208, 54, 0x657d84);
+      rect(320, 281, 210, 8, 0xe2d6b8);
+      rect(320, 305, 208, 7, 0x554f49);
+      for (const [x, color] of [[250, 0x536e88], [279, 0x8b5969], [309, 0x5e7c64], [340, 0x957953], [370, 0x706588], [399, 0x507078]]) {
+        rect(x, 330, 13, 30, color);
+        rect(x, 310, 14, 12, 0xd7b08c);
+      }
+      text(320, 226, '각자의 소리가 모여', '#f1eadb', '12px');
+      text(320, 238, '하나의 무대가 되었다', '#f1eadb', '12px');
+      text(396, 273, '♫', '#f4da91', '24px');
+    } else if (index === 2) {
+      card(0x524c49);
+      rect(316, 289, 164, 120, 0xe6ddc9);
+      rect(316, 244, 136, 18, 0x7d3739);
+      text(316, 244, '폐교 확인', '#fff1e5', '12px');
+      rect(316, 269, 112, 3, 0x8a8275);
+      rect(316, 280, 112, 3, 0x8a8275);
+      rect(316, 291, 112, 3, 0x8a8275);
+      rect(316, 317, 84, 20, 0x762e31);
+      text(316, 317, '확  인', '#fff1e5', '12px');
+      rect(390, 336, 22, 46, 0x23252a);
+      rect(380, 354, 10, 28, 0x23252a);
+      text(398, 293, '•', '#77b9d1', '26px');
+      text(388, 310, '•', '#77b9d1', '22px');
+      text(380, 219, '날짜가 적힌 서류', '#ded3c0', '11px');
+    } else {
+      card(0x313942);
+      rect(320, 293, 172, 116, 0xd7cfbb);
+      rect(320, 252, 142, 18, 0x4b5560);
+      text(320, 252, '202X  배정 통지', '#f3ead4', '11px');
+      for (let y = 274; y <= 311; y += 12) rect(320, y, 116, 2, 0x8a857a);
+      rect(320, 329, 106, 28, 0xa39a87);
+      text(320, 329, '풍화양상 중학교', '#292e33', '10px');
+      rect(390, 285, 64, 82, 0x1a2531);
+      rect(390, 282, 72, 10, 0x647383);
+      rect(369, 293, 5, 68, 0x9aa3a3);
+      rect(411, 293, 5, 68, 0x9aa3a3);
+      rect(390, 307, 7, 18, 0x9aa3a3);
+      rect(390, 336, 7, 18, 0x9aa3a3);
+      text(320, 226, '닫힌 문 앞에 남은 통지서', '#cad0d1', '11px');
+    }
+  }
+
+  private updateProloguePanel(): void {
+    const panels = [
+      '꿈을 향해 나아가는 학생이, 그 꿈 위에 함께하는 학교가 있었다.',
+      '많은 학생의 꿈이 함께하는 합주곡 혼합고등학교.',
+      '그러나 학적과 성적 부진이 학교의 문을 닫게 했다.',
+      '202X년, 풍화양상 중학교의 배정 통지서가 펼쳐진다.',
+    ];
+    this.prologueText?.setText(panels[this.prologueIndex] ?? panels[panels.length - 1]);
   }
 
   private drawFlower(): void {
@@ -375,6 +558,7 @@ export class SchoolScene extends Phaser.Scene {
 
   private drawBullyRoom(): void {
     this.add.rectangle(480, 270, 860, 130, 0x202936);
+    this.add.rectangle(480, 146, 124, 92, 0x172033).setStrokeStyle(3, 0x96758e);
     this.drawNpc('bully', 480, 250, 0xc084fc, '불리');
   }
 
@@ -384,8 +568,10 @@ export class SchoolScene extends Phaser.Scene {
 
   private drawWelfare(): void {
     this.add.rectangle(90, 300, 24, 136, 0x172033).setStrokeStyle(3, 0x718096);
+    this.add.rectangle(870, 300, 24, 136, 0x172033).setStrokeStyle(3, 0xb59b6d);
     this.add.image(210, 230, 'notice-board').setDisplaySize(144, 96);
     this.add.rectangle(720, 300, 100, 130, 0x283448).setStrokeStyle(3, 0x718096);
+    this.addSolidZone(720, 300, 100, 130);
     this.add.rectangle(720, 246, 74, 8, 0x526172);
     this.add.rectangle(720, 226, 36, 36, 0xf3f4f6).setStrokeStyle(3, 0x94a3b8);
     this.add.text(720, 226, '담임실', {
@@ -446,6 +632,7 @@ export class SchoolScene extends Phaser.Scene {
     this.add.rectangle(90, 292, 24, 136, 0x172033).setStrokeStyle(3, 0x718096);
     this.add.rectangle(870, 292, 28, 136, 0x172033).setStrokeStyle(3, 0x718096);
     this.add.rectangle(220, 260, 156, 90, 0x5a4d42).setStrokeStyle(3, 0xb5a17e);
+    this.addSolidZone(220, 260, 156, 90);
     this.add.rectangle(220, 238, 120, 10, 0x3c4656);
     this.add.text(220, 222, '연습용 교탁', {
       color: '#f1e8d5',
@@ -470,6 +657,7 @@ export class SchoolScene extends Phaser.Scene {
     this.add.rectangle(480, 170, 860, 28, 0x7b8a9d);
     this.add.rectangle(480, 420, 860, 28, 0x7b8a9d);
     this.add.rectangle(90, 292, 24, 136, 0x172033).setStrokeStyle(3, 0x718096);
+    this.add.rectangle(480, 145, 110, 96, 0x172033).setStrokeStyle(3, 0xb1a278);
     this.add.image(360, 278, 'record-terminal').setDisplaySize(64, 64);
     const saveMark = this.add.star(360, 250, 4, 4, 10,
       this.state.flags.welfareCheckpoint ? 0xfbbf24 : 0xf8fafc)
@@ -505,6 +693,7 @@ export class SchoolScene extends Phaser.Scene {
 
   private drawSupply(): void {
     this.add.rectangle(480, 280, 760, 260, 0x26364a).setStrokeStyle(4, 0x1b2432);
+    this.add.rectangle(480, 428, 112, 80, 0x172033).setStrokeStyle(3, 0xb49160);
     this.add.image(280, 260, 'notice-board').setDisplaySize(180, 118);
     this.add.image(480, 260, 'snack-basket').setDisplaySize(92, 68);
     this.add.image(680, 260, 'record-terminal').setDisplaySize(84, 84);
@@ -520,6 +709,15 @@ export class SchoolScene extends Phaser.Scene {
     this.add.text(480, 190, '교육복지반 보관실', {
       color: '#dce7ef', fontFamily: 'monospace', fontSize: '16px',
     }).setOrigin(0.5);
+  }
+
+  private addSolidZone(x: number, y: number, width: number, height: number): void {
+    this.solidZones.push(new Phaser.Geom.Rectangle(
+      x - width / 2,
+      y - height / 2,
+      width,
+      height,
+    ));
   }
 
   private drawHallway(): void {
@@ -634,7 +832,7 @@ export class SchoolScene extends Phaser.Scene {
     });
   }
 
-  update(): void {
+  update(_time: number, delta: number): void {
     if (Phaser.Input.Keyboard.JustDown(this.resetKey)) {
       this.resetGame();
       return;
@@ -693,13 +891,8 @@ export class SchoolScene extends Phaser.Scene {
         } else {
           this.state.prologueIndex = this.prologueIndex;
           saveGameState(this.state);
-          const panels = [
-            '꿈을 향해 나아가는 학생이, 그 꿈 위에 함께하는 학교가 있었다.',
-            '많은 학생의 꿈이 함께하는 합주곡 혼합고등학교.',
-            '그러나 학적과 성적 부진이 학교의 문을 닫게 했다.',
-            '202X년, 풍화양상 중학교의 배정 통지서가 펼쳐진다.',
-          ];
-          this.prologueText?.setText(panels[this.prologueIndex]);
+          this.drawPrologueIllustration(this.prologueIndex);
+          this.updateProloguePanel();
         }
       }
       return;
@@ -729,10 +922,11 @@ export class SchoolScene extends Phaser.Scene {
       return;
     }
 
-    if (this.cursors.left.isDown) this.move(-2.6, 0);
-    if (this.cursors.right.isDown) this.move(2.6, 0);
-    if (this.cursors.up.isDown) this.move(0, -2.6);
-    if (this.cursors.down.isDown) this.move(0, 2.6);
+    const frameScale = delta / 16.667;
+    if (this.cursors.left.isDown) this.move(-2.6 * frameScale, 0);
+    if (this.cursors.right.isDown) this.move(2.6 * frameScale, 0);
+    if (this.cursors.up.isDown) this.move(0, -2.6 * frameScale);
+    if (this.cursors.down.isDown) this.move(0, 2.6 * frameScale);
     if (this.checkRandomEncounter()) return;
 
     if (this.room === 'nerd' && !this.state.flags.nerdFirstEncounter &&
@@ -770,9 +964,9 @@ export class SchoolScene extends Phaser.Scene {
             '여러 안내물이 꽂혀 있다. 필요한 자료를 직접 골라 볼 수 있다.',
           ]);
         }
-      } else if (this.player.x >= 872) {
+      } else if (this.player.x >= 872 && this.atSideDoor()) {
         this.changeRoom('switch_hall');
-      } else if (this.player.x <= 88) {
+      } else if (this.player.x <= 88 && this.atSideDoor()) {
         this.returnToPreviousRoom();
       } else {
         this.prompt.setText('Z / Enter - 주변 살펴보기 · C - 상태');
@@ -817,9 +1011,9 @@ export class SchoolScene extends Phaser.Scene {
             this.openMessage('발판', ['순서가 맞지 않는다. 안내판을 다시 확인하자.']);
           }
         }
-      } else if (this.state.flags.switchHallSolved && this.player.x >= 872) {
+      } else if (this.state.flags.switchHallSolved && this.player.x >= 872 && this.atSideDoor()) {
         this.changeRoom('practice', { x: 130, y: 350 });
-      } else if (this.player.x <= 88) {
+      } else if (this.player.x <= 88 && this.atSideDoor()) {
         this.returnToPreviousRoom();
       } else {
         this.prompt.setText('주변을 살펴볼 수 있다');
@@ -834,9 +1028,9 @@ export class SchoolScene extends Phaser.Scene {
             '상대 차례에는 상자 안을 움직여 공격을 피한다.',
           ]);
         }
-      } else if (this.player.x >= 872) {
+      } else if (this.player.x >= 872 && this.atSideDoor()) {
         this.changeRoom('rest', { x: 130, y: 350 });
-      } else if (this.player.x <= 88) {
+      } else if (this.player.x <= 88 && this.atSideDoor()) {
         this.returnToPreviousRoom();
       } else {
         this.prompt.setText('Z / Enter - 주변 살펴보기');
@@ -855,11 +1049,10 @@ export class SchoolScene extends Phaser.Scene {
           this.state.flags.welfareCheckpoint = true;
           this.state.sceneId = 'rest';
           this.state.spawnPosition = this.state.checkpoint;
-          saveGameState(this.state);
-          this.openMessage('기록 단말기', [
-            '화면에 짧은 문장이 떠오른다.',
-            '진행 상황을 기록했다.',
-          ]);
+          const saved = saveGameState(this.state);
+          this.openMessage('기록 단말기', saved
+            ? ['화면에 짧은 문장이 떠오른다.', '진행 상황을 기록했다.']
+            : ['진행 상황을 저장하지 못했다.', '저장 공간을 확인한 뒤 다시 시도하자.']);
         }
       } else if (atNotice) {
         this.prompt.setText('Z / Enter - 보관실 안내 읽기');
@@ -868,9 +1061,9 @@ export class SchoolScene extends Phaser.Scene {
         }
       } else if (this.player.y <= 172 && this.player.x >= 420 && this.player.x <= 540) {
         this.changeRoom('supply', { x: 480, y: 380 });
-      } else if (this.player.x >= 872) {
+      } else if (this.player.x >= 872 && this.atSideDoor()) {
         this.changeRoom('hallway', { x: 130, y: 350 });
-      } else if (this.player.x <= 88) {
+      } else if (this.player.x <= 88 && this.atSideDoor()) {
         this.returnToPreviousRoom();
       } else {
         this.prompt.setText('Z / Enter - 주변 살펴보기');
@@ -914,17 +1107,17 @@ export class SchoolScene extends Phaser.Scene {
         this.prompt.setText('도미토리엘에게 전교 2등을 소개받자');
       } else if (!this.state.flags.rankedFirstEncounter) {
         this.prompt.setText('책을 든 학생에게 다가가 인사해 보자');
-      } else if (this.player.x >= 872) {
+      } else if (this.player.x >= 872 && this.atSideDoor()) {
         this.changeRoom('nerd', { x: 130, y: 350 });
       } else {
         this.prompt.setText('주변을 살펴볼 수 있다');
       }
     } else if (this.room === 'nerd') {
       if (this.state.flags.nerdFirstEncounter) {
-        if (this.player.x <= 88) this.returnToPreviousRoom();
+        if (this.player.x <= 88 && this.atSideDoor()) this.returnToPreviousRoom();
         else this.prompt.setText('주변을 살펴볼 수 있다');
       }
-    } else if (this.room === 'rescue' && this.player.x >= 872) {
+    } else if (this.room === 'rescue' && this.player.x >= 872 && this.atSideDoor()) {
       this.changeRoom('welfare', { x: 130, y: 350 });
     } else if (this.room === 'rescue') {
       this.prompt.setText('Z / Enter - 도미토리엘과 대화');
@@ -952,13 +1145,64 @@ export class SchoolScene extends Phaser.Scene {
   private move(dx: number, dy: number): void {
     const previousX = this.player.x;
     const previousY = this.player.y;
-    this.player.x = Phaser.Math.Clamp(this.player.x + dx, 86, 874);
-    this.player.y = Phaser.Math.Clamp(this.player.y + dy, 150, 418);
+    const nextX = Phaser.Math.Clamp(this.player.x + dx, 86, 874);
+    const nextY = Phaser.Math.Clamp(this.player.y + dy, 150, 418);
+    const horizontalExit = nextX < 100 || nextX > 860;
+    const verticalExit = nextY < 166 || nextY > 402;
+    const direction = nextX < 100 ? 'west' : nextX > 860 ? 'east'
+      : nextY < 166 ? 'north' : nextY > 402 ? 'south' : undefined;
+    const doorwayAligned = direction === 'west' || direction === 'east'
+      ? nextY >= 224 && nextY <= 360
+      : nextX >= 420 && nextX <= 540;
+    const allowed = direction ? this.canUseExit(direction) && doorwayAligned : true;
+    let candidateX = horizontalExit && !allowed ? Phaser.Math.Clamp(nextX, 100, 860) : nextX;
+    let candidateY = verticalExit && !allowed ? Phaser.Math.Clamp(nextY, 166, 402) : nextY;
+    if (this.intersectsSolid(candidateX, candidateY)) {
+      if (!this.intersectsSolid(candidateX, previousY)) candidateY = previousY;
+      else if (!this.intersectsSolid(previousX, candidateY)) candidateX = previousX;
+      else {
+        candidateX = previousX;
+        candidateY = previousY;
+      }
+    }
+    this.player.x = candidateX;
+    this.player.y = candidateY;
     this.walkedSinceEncounter += Phaser.Math.Distance.Between(
       previousX, previousY, this.player.x, this.player.y,
     );
     const sprite = this.player.getData('sprite') as Phaser.GameObjects.Image | undefined;
     sprite?.setPosition(this.player.x, this.player.y);
+  }
+
+  private atSideDoor(): boolean {
+    return this.player.y >= 224 && this.player.y <= 360;
+  }
+
+  private intersectsSolid(x: number, y: number): boolean {
+    const bounds = new Phaser.Geom.Rectangle(x - 11, y - 11, 22, 22);
+    return this.solidZones.some((zone) =>
+      Phaser.Geom.Intersects.RectangleToRectangle(bounds, zone));
+  }
+
+  private canUseExit(direction: 'west' | 'east' | 'north' | 'south'): boolean {
+    if (direction === 'west') {
+      if (this.room === 'nerd') return this.state.flags.nerdFirstEncounter;
+      return ['welfare', 'switch_hall', 'practice', 'rest', 'hallway'].includes(this.room);
+    }
+    if (direction === 'east') {
+      if (this.room === 'switch_hall') return Boolean(this.state.flags.switchHallSolved);
+      if (this.room === 'hallway') return Boolean(this.state.flags.rankedFirstEncounter);
+      return ['rescue', 'welfare', 'practice', 'rest'].includes(this.room);
+    }
+    if (direction === 'north') {
+      return this.room === 'bully_room'
+        ? Boolean(this.state.flags.bullyTutorial)
+        : this.room === 'gate' && Boolean(this.state.flags.bullyTutorial) ||
+          this.room === 'rest';
+    }
+    return this.room === 'gate'
+      ? Boolean(this.state.flags.bullyTutorial)
+      : this.room === 'supply';
   }
 
   private checkRandomEncounter(): boolean {
@@ -1067,6 +1311,7 @@ export class SchoolScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.cancelKey)) {
         this.choiceMode = false;
         this.renderDialogue();
+        this.dialogueContinue?.setText('▼ Z / Enter');
       }
       return;
     }
@@ -1081,6 +1326,13 @@ export class SchoolScene extends Phaser.Scene {
       } else {
         const completedDialogueId = this.activeDialogueId;
         this.closeDialogue();
+        if (completedDialogueId === 'dormitorielFollowup' && this.room === 'rescue') {
+          this.state.flags.welfareGuideSeen = true;
+          this.state.flags.dormitorielMet = true;
+          saveGameState(this.state);
+          this.changeRoom('welfare');
+          return;
+        }
         if (completedDialogueId === 'dormitorielGuide') {
           this.state.flags.welfareGuideSeen = true;
           saveGameState(this.state);
@@ -1114,12 +1366,20 @@ export class SchoolScene extends Phaser.Scene {
   }
 
   private handleChoice(nextId: string): void {
-    void nextId;
-    this.state.flags.dormitorielMet = true;
-    if (this.room === 'rescue') this.state.flags.welfareGuideSeen = true;
-    saveGameState(this.state);
+    const responses: Record<string, string> = {
+      dormitoriel_accept: '도미토리엘은 안도한 듯 고개를 끄덕이고, 천천히 걸음을 옮긴다.',
+      dormitoriel_ask_bully: '도미토리엘은 잠시 꽃밭을 돌아본다. “안전한 곳에 가서 차근차근 이야기하자꾸나.”',
+    };
+    const response = responses[nextId];
+    if (!response) {
+      console.error(`UNDERFAIL: 알 수 없는 대화 선택지입니다: ${nextId}`);
+      return;
+    }
     this.closeDialogue();
-    this.changeRoom('welfare');
+    this.openDialogueBlock('dormitorielFollowup', {
+      speaker: '도미토리엘',
+      lines: [response],
+    });
   }
 
   private renderDialogue(): void {
@@ -1256,8 +1516,18 @@ export class SchoolScene extends Phaser.Scene {
       fontFamily: 'monospace',
       fontSize: '24px',
     }).setOrigin(0.5);
+    const progress = this.state.flags.nerdFirstEncounter
+      ? '복도 조우 해결'
+      : this.state.flags.rankedFirstEncounter
+        ? '기초학력동 탐색'
+        : this.state.flags.proggithubTutorial
+          ? '휴게실 방향 탐색'
+          : this.state.flags.bullyTutorial
+            ? '교육복지반 탐색'
+            : '오프닝 진행 중';
+    const checkpoint = this.state.checkpoint ? '기록 있음' : '기록 없음';
     const content = this.add.text(260, 280,
-      `이름  ${this.state.playerName || 'PLAYER'}\n소지품  ${this.state.flags.candy ? '사탕 1개' : '없음'}\n체력  20/20`, {
+      `이름  ${this.state.playerName || 'PLAYER'}\n진행  ${progress}\n소지품  ${this.state.flags.candy ? '사탕 1개' : '없음'}\n기록  ${checkpoint} · 위험 ${this.state.recordRisk}`, {
         color: '#cbd5e1',
         fontFamily: 'monospace',
         fontSize: '16px',

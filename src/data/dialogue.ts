@@ -25,6 +25,10 @@ export const openingDialogue: Record<string, DialogueBlock> = {
       '나는 교육복지반을 맡고 있는 도미토리엘이란다.',
       '혼자 두지 않을게. 우선 안전한 곳으로 가자.',
     ],
+    choices: [
+      { label: '고개를 끄덕인다.', next: 'dormitoriel_accept' },
+      { label: '불리는 누구인지 묻는다.', next: 'dormitoriel_ask_bully' },
+    ],
   },
   dormitorielGuide: {
     speaker: '도미토리엘',

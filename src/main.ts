@@ -19,5 +19,7 @@ const config: Phaser.Types.Core.GameConfig = {
 const game = new Phaser.Game(config);
 game.events.once(Phaser.Core.Events.READY, () => {
   game.canvas.tabIndex = 0;
+  game.canvas.setAttribute('role', 'application');
+  game.canvas.setAttribute('aria-label', 'UNDERFAIL 2D RPG. 화살표 키로 이동하고 Z 또는 Enter로 선택합니다.');
   game.canvas.focus();
 });

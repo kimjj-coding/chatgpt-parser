@@ -16,6 +16,7 @@ export class BattleScene extends Phaser.Scene {
   private selectedAct = 0;
   private resolve = 0;
   private positiveActs = 0;
+  private aggression = 0;
   private hp = 20;
   private enemyHp = 100;
   private attacksUsed = 0;
@@ -48,14 +49,17 @@ export class BattleScene extends Phaser.Scene {
     super('BattleScene');
   }
 
-  private finishProggithub(): void {
+  private finishProggithub(forced = false): void {
     this.phase = 'result';
     this.clearMenu();
     this.clearBullets();
-    this.messageText.setText('프로깃허브는 고개를 끄덕이고 연습실 문을 열어준다.');
+    this.messageText.setText(forced
+      ? '프로깃허브는 더 버티지 못하고 비켜선다. 연습은 여기서 끝났다.'
+      : '프로깃허브는 고개를 끄덕이고 연습실 문을 열어준다.');
     const state = loadGameState();
     state.flags.proggithubTutorial = true;
     state.sceneId = 'practice';
+    if (forced) state.routeHint = 'violent';
     if (state.encounterReturn) state.spawnPosition = state.encounterReturn;
     saveGameState(state);
     this.registry.set('completedEncounter', 'proggithub_tutorial');
@@ -81,6 +85,7 @@ export class BattleScene extends Phaser.Scene {
     this.selectedAct = 0;
     this.resolve = 0;
     this.positiveActs = 0;
+    this.aggression = 0;
     this.mercyReady = false;
     this.hp = 20;
     this.enemyHp = 100;
@@ -182,15 +187,16 @@ export class BattleScene extends Phaser.Scene {
     if (this.phase === 'act') this.updateAct();
     if (this.phase === 'item') this.updateItems();
     if (this.phase === 'fight') {
-      this.updateFight();
+      this.updateFight(delta);
       return;
     }
     if (this.phase !== 'pattern') return;
 
-    if (this.cursors.left.isDown) this.heart.x -= 3.1;
-    if (this.cursors.right.isDown) this.heart.x += 3.1;
-    if (this.cursors.up.isDown) this.heart.y -= 3.1;
-    if (this.cursors.down.isDown) this.heart.y += 3.1;
+    const frameScale = delta / 16.667;
+    if (this.cursors.left.isDown) this.heart.x -= 3.1 * frameScale;
+    if (this.cursors.right.isDown) this.heart.x += 3.1 * frameScale;
+    if (this.cursors.up.isDown) this.heart.y -= 3.1 * frameScale;
+    if (this.cursors.down.isDown) this.heart.y += 3.1 * frameScale;
     this.heart.x = Phaser.Math.Clamp(this.heart.x, 118, 842);
     this.heart.y = Phaser.Math.Clamp(this.heart.y, 282, 478);
 
@@ -215,7 +221,7 @@ export class BattleScene extends Phaser.Scene {
 
   private updateStatus(): void {
     this.statusText.setText(this.encounter === 'nerd_first'
-      ? `HP ${this.hp}/20     대화 진전 ${Math.min(this.positiveActs, 2)}/2`
+      ? `HP ${this.hp}/20     호응 ${Math.min(this.positiveActs, 2)}/2     긴장 ${this.aggression}/3`
       : `HP ${this.hp}/20`);
   }
 
@@ -270,8 +276,8 @@ export class BattleScene extends Phaser.Scene {
     this.fightDirection = 1;
   }
 
-  private updateFight(): void {
-    this.fightMarker.x += this.fightDirection * 5;
+  private updateFight(delta: number): void {
+    this.fightMarker.x += this.fightDirection * 5 * (delta / 16.667);
     if (this.fightMarker.x >= 730) {
       this.fightMarker.x = 730;
       this.fightDirection = -1;
@@ -280,6 +286,13 @@ export class BattleScene extends Phaser.Scene {
       this.fightDirection = 1;
     }
     if (!this.confirmPressed()) return;
+
+    if (this.encounter === 'ranked_first') {
+      this.fightMarker.destroy();
+      this.fightTarget.destroy();
+      this.finishRanked('책을 향해 손을 뻗었다');
+      return;
+    }
 
     const distanceFromCenter = Math.abs(this.fightMarker.x - 480);
     const damage = Math.max(8, 24 - Math.round(distanceFromCenter / 12));
@@ -294,8 +307,8 @@ export class BattleScene extends Phaser.Scene {
       if (this.encounter === 'ranked_first') {
         this.finishRanked('책을 향해 손을 뻗었다');
       } else if (this.enemyHp === 0) {
-        if (this.encounter === 'proggithub_tutorial') this.finishProggithub();
-        else if (this.encounter === 'proggithub_random') this.finishRandomProggithub();
+        if (this.encounter === 'proggithub_tutorial') this.finishProggithub(true);
+        else if (this.encounter === 'proggithub_random') this.finishRandomProggithub(true);
         else this.finishNerd(true);
       } else {
         this.startPattern();
@@ -495,11 +508,16 @@ export class BattleScene extends Phaser.Scene {
     if (label === '조롱한다') {
       this.resolve = Math.max(0, this.resolve - 34);
       this.mercyReady = false;
-      this.messageText.setText('너드스타블룩은 책을 가슴에 끌어안고 말수를 줄인다.');
+      this.positiveActs = 0;
+      this.aggression = Math.min(3, this.aggression + 1);
+      this.messageText.setText('너드스타블룩은 책을 가슴에 끌어안는다. 다음 공격이 거세질 것 같다.');
     } else if (label === '관심을 보인다') {
       this.resolve = Math.min(100, this.resolve + 34);
       this.positiveActs += 1;
-      this.messageText.setText('네가 고개를 끄덕이자, 너드스타블룩은 다음 권 이야기도 꺼낸다.');
+      this.aggression = Math.max(0, this.aggression - 1);
+      this.messageText.setText(this.positiveActs === 1
+        ? '네가 고개를 끄덕이자, 너드스타블룩은 다음 권 이야기도 꺼낸다.'
+        : '이번에는 먼저 말을 잇는다. 긴장이 조금 풀린 듯하다.');
       this.mercyReady = this.positiveActs >= 2;
     } else if (label === '관찰') {
       this.resolve = Math.min(100, this.resolve + (this.encounter === 'nerd_first' ? 34 : 20));
@@ -509,6 +527,7 @@ export class BattleScene extends Phaser.Scene {
     } else if (this.encounter === 'nerd_first') {
       this.resolve = Math.min(100, this.resolve + 34);
       this.positiveActs += 1;
+      this.aggression = Math.max(0, this.aggression - 1);
       this.mercyReady = this.positiveActs >= 2;
       this.messageText.setText(label === '더 추천해 달라고 한다'
         ? '너드스타블룩은 들뜬 표정으로 다음 이야기를 꺼낸다.'
@@ -582,7 +601,7 @@ export class BattleScene extends Phaser.Scene {
       : this.encounter === 'proggithub_tutorial' || this.encounter === 'proggithub_random'
         ? 5
         : this.encounter === 'nerd_first'
-          ? this.mercyReady ? 4 : 7
+          ? Math.max(3, 7 + this.aggression * 2 - (this.mercyReady ? 3 : 0))
           : 0;
     for (let i = 0; i < count; i += 1) {
       let key = 'projectile-paper';
@@ -605,10 +624,10 @@ export class BattleScene extends Phaser.Scene {
         vy = i % 2 === 0 ? 0.32 : -0.32;
       } else {
         key = 'projectile-comic';
-        x = 230 + i * 84;
-        y = 278;
-        vx = (this.heart.x - x) * 0.008;
-        vy = 2.3 + (i % 2) * 0.35;
+        x = 180 + (i % 7) * 100;
+        y = 278 - Math.floor(i / 7) * 36;
+        vx = (this.heart.x - x) * (0.008 + this.aggression * 0.0015);
+        vy = 2.3 + (i % 2) * 0.35 + this.aggression * 0.25;
         spin = i % 2 === 0 ? 1.2 : -1.2;
       }
       const bullet = this.add.image(x, y, key).setDisplaySize(28, 28);
@@ -645,9 +664,16 @@ export class BattleScene extends Phaser.Scene {
     this.clearMenu();
     this.actTexts.forEach((text) => text.destroy());
     this.actTexts = [];
-    this.messageText.setText(action === '책을 향해 손을 뻗었다'
-      ? '도미토리엘이 조용히 사이를 막는다. 전교 2등은 책을 챙겨 달아난다.'
-      : '전교 2등은 책을 챙겨 서둘러 복도를 빠져나간다.');
+    const outcome: Record<string, string> = {
+      '책을 향해 손을 뻗었다': '도미토리엘이 조용히 사이를 막는다. 전교 2등은 책을 챙겨 달아난다.',
+      '인사한다': '전교 2등은 짧게 인사를 돌려주고, 읽던 쪽을 접은 뒤 복도 끝으로 향한다.',
+      '책 이야기를 묻는다': '전교 2등은 대답을 시작하려다 시간을 확인하고, 책을 챙겨 서둘러 간다.',
+      '길을 비켜달라고 한다': '전교 2등은 길을 비켜 주지만, 책을 꼭 끌어안고 먼저 자리를 뜬다.',
+      '인사하려 했다': '전교 2등은 눈을 마주치고 작게 고개를 숙인 뒤 책을 챙겨 간다.',
+      '사탕을 꺼냈다': '전교 2등은 사탕을 보고 잠시 멈추지만, 읽던 곳을 표시하고 복도 끝으로 간다.',
+    };
+    this.messageText.setText(outcome[action] ??
+      '전교 2등은 책을 챙겨 서둘러 복도를 빠져나간다.');
     const state = loadGameState();
     state.flags.rankedFirstEncounter = true;
     state.sceneId = 'hallway';
@@ -657,12 +683,15 @@ export class BattleScene extends Phaser.Scene {
     this.time.delayedCall(1500, () => this.scene.start('SchoolScene'));
   }
 
-  private finishRandomProggithub(): void {
+  private finishRandomProggithub(forced = false): void {
     this.phase = 'result';
     this.clearMenu();
     this.clearBullets();
-    this.messageText.setText('프로깃허브가 길을 비켜 준다.');
+    this.messageText.setText(forced
+      ? '프로깃허브는 더 버티지 못하고 길을 비킨다.'
+      : '프로깃허브가 길을 비켜 준다.');
     const state = loadGameState();
+    if (forced) state.routeHint = 'violent';
     if (state.encounterReturn) {
       state.sceneId = state.encounterReturn.sceneId;
       state.spawnPosition = state.encounterReturn;
@@ -675,7 +704,7 @@ export class BattleScene extends Phaser.Scene {
     this.phase = 'result';
     this.clearBullets();
     this.messageText.setText(attacked
-      ? '너드스타블룩은 다친 척을 하다가, 네가 걱정할까 봐 그랬다며 머쓱하게 비켜선다.'
+      ? '너드스타블룩은 크게 휘청인다. 잠시 뒤, 네가 걱정할까 봐 아픈 척했다며 머쓱하게 길을 비킨다.'
       : '너드스타블룩은 책 이야기를 마치고 조심스럽게 길을 비킨다.');
     const state = loadGameState();
     state.flags.nerdFirstEncounter = true;
