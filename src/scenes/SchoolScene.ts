@@ -105,6 +105,24 @@ export class SchoolScene extends Phaser.Scene {
       this.state.prologueIndex = 0;
       saveGameState(this.state);
     }
+    const completed = this.registry.get('completedEncounter') as EncounterId | undefined;
+    if (this.state.playerName && (
+      completed === 'nerd_first' ||
+      this.state.chapterId !== 'opening' ||
+      this.state.flags.nerdFirstEncounter
+    )) {
+      if (completed === 'nerd_first' ||
+        (this.state.flags.nerdFirstEncounter && this.state.sceneId === 'nerd')) {
+        this.state.chapterId = 'opening';
+        this.state.sceneId = 'dorm_room';
+        this.state.flags.nerdFirstEncounter = true;
+        this.state.storyEvents = [...new Set([...this.state.storyEvents, 'v6_1_7_complete'])];
+        saveGameState(this.state);
+      }
+      this.registry.set('completedEncounter', undefined);
+      this.scene.start('CampaignScene');
+      return;
+    }
     const savedRoom = this.state.sceneId as RoomId;
     this.room = this.validRoom(savedRoom) ? savedRoom : 'title';
     gameAudio.setTrack(
@@ -117,7 +135,6 @@ export class SchoolScene extends Phaser.Scene {
     this.nameBuffer = this.state.playerName || '';
     this.prologueIndex = this.state.prologueIndex || 0;
 
-    const completed = this.registry.get('completedEncounter') as EncounterId | undefined;
     if (completed === 'bully_tutorial') {
       this.room = 'rescue';
       this.state.sceneId = 'rescue';

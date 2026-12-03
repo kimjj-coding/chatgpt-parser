@@ -1,4 +1,4 @@
-export type MusicTrack = 'opening' | 'school' | 'battle';
+export type MusicTrack = 'opening' | 'school' | 'old_building' | 'battle';
 export type SoundEffect = 'confirm' | 'select' | 'interact' | 'step' | 'attack' | 'damage' | 'heal';
 
 type Track = {
@@ -23,6 +23,13 @@ const tracks: Record<MusicTrack, Track> = {
     melody: [69, null, 72, 76, 79, null, 76, 72, 67, null, 71, 74, 77, null, 74, 71],
     bass: [45, 41, 36, 43],
     chords: [[57, 60, 64], [53, 57, 60], [48, 55, 60], [55, 59, 62]],
+  },
+  old_building: {
+    bpm: 68,
+    leadWave: 'triangle',
+    melody: [62, null, 65, 69, null, 65, 62, null, 60, null, 62, 65, null, 57, null, 62],
+    bass: [38, 38, 33, 33],
+    chords: [[50, 53, 57], [45, 50, 53], [41, 48, 53], [45, 50, 55]],
   },
   battle: {
     bpm: 122,

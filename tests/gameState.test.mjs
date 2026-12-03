@@ -44,6 +44,43 @@ test('loadGameState sanitizes fields while preserving valid save progress', () =
     assert.equal(state.previousPosition, undefined);
     assert.equal(state.puzzleProgress, 2);
     assert.deepEqual(state.flags, { puzzleSolved: true });
+    assert.equal(state.schemaVersion, 2);
+    assert.equal(state.routeState, 'basic');
+    assert.equal(state.hp, 20);
+    assert.deepEqual(state.inventory, []);
+    assert.deepEqual(state.storyEvents, []);
+  } finally {
+    restoreGlobal('localStorage', originalLocalStorage);
+  }
+});
+
+test('loadGameState sanitizes version 2 campaign progress', () => {
+  setGlobal('localStorage', {
+    getItem: () => JSON.stringify({
+      schemaVersion: 2,
+      chapterId: 'old_building',
+      sceneId: 'chamber_gate',
+      routeState: 'massacre_broken',
+      hp: 100,
+      inventory: ['candy', 'candy', 5],
+      storyEvents: ['v6_1_12', 'v6_1_12'],
+      relationships: {
+        dormitoriel: ['exit_attempted', 'exit_attempted'],
+        ['__proto__']: ['unsafe'],
+      },
+    }),
+  });
+
+  try {
+    const state = loadGameState();
+    assert.equal(state.chapterId, 'old_building');
+    assert.equal(state.routeState, 'massacre_broken');
+    assert.equal(state.hp, 20);
+    assert.deepEqual(state.inventory, ['candy']);
+    assert.deepEqual(state.storyEvents, ['v6_1_12']);
+    assert.deepEqual(state.relationships, {
+      dormitoriel: ['exit_attempted'],
+    });
   } finally {
     restoreGlobal('localStorage', originalLocalStorage);
   }

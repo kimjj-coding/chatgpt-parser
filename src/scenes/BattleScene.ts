@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { gameAudio } from '../audio/gameAudio';
+import { applyFirstRankMercy } from '../state/campaignProgress';
 import { loadGameState, saveGameState } from '../state/gameState';
 
 type EncounterId =
@@ -7,7 +8,12 @@ type EncounterId =
   | 'proggithub_tutorial'
   | 'proggithub_random'
   | 'ranked_first'
-  | 'nerd_first';
+  | 'nerd_first'
+  | 'dormitoriel_boss'
+  | 'paprika_boss'
+  | 'ranked_first_boss'
+  | 'waterway_student'
+  | 'chamber_boss';
 type BattlePhase = 'bully_intro' | 'menu' | 'act' | 'item' | 'fight' | 'pattern' | 'result';
 
 export class BattleScene extends Phaser.Scene {
@@ -46,6 +52,8 @@ export class BattleScene extends Phaser.Scene {
   private selectedItem = 0;
   private itemTexts: Phaser.GameObjects.Text[] = [];
   private actResult = '';
+  private rankedBossPhase = 0;
+  private fanclubActions = 0;
 
   constructor() {
     super('BattleScene');
@@ -73,10 +81,18 @@ export class BattleScene extends Phaser.Scene {
     this.load.svg('battle-ranked', '/assets/ranked.svg');
     this.load.svg('battle-nerd', '/assets/nerd.svg');
     this.load.svg('battle-proggithub', '/assets/proggithub.svg');
+    this.load.image('battle-dormitoriel', '/assets/dormitoriel.png');
+    this.load.svg('battle-paprika', '/assets/paprika.svg');
+    this.load.svg('battle-ranked-first', '/assets/ranked-first.svg');
+    this.load.svg('battle-waterway-student', '/assets/waterway-student.svg');
+    this.load.svg('battle-chamber', '/assets/chamber-teacher.svg');
     this.load.svg('projectile-cigarette', '/assets/projectile-cigarette.svg');
     this.load.svg('projectile-bottle', '/assets/projectile-bottle.svg');
     this.load.svg('projectile-paper', '/assets/projectile-paper.svg');
     this.load.svg('projectile-comic', '/assets/projectile-comic.svg');
+    this.load.svg('projectile-utensil', '/assets/projectile-utensil.svg');
+    this.load.svg('projectile-sigil', '/assets/projectile-sigil.svg');
+    this.load.svg('projectile-stationery', '/assets/projectile-stationery.svg');
     this.load.svg('candy-item', '/assets/candy.svg');
   }
 
@@ -91,13 +107,15 @@ export class BattleScene extends Phaser.Scene {
     this.positiveActs = 0;
     this.aggression = 0;
     this.mercyReady = false;
-    this.hp = 20;
+    this.hp = loadGameState().hp;
     this.enemyHp = 100;
     this.attacksUsed = 0;
     this.menuTexts = [];
     this.actTexts = [];
     this.itemTexts = [];
     this.bullets = [];
+    this.rankedBossPhase = 0;
+    this.fanclubActions = 0;
 
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.confirmKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
@@ -117,13 +135,19 @@ export class BattleScene extends Phaser.Scene {
       fontFamily: 'monospace',
       fontSize: '18px',
     });
-    const battleSprite = this.encounter === 'bully_tutorial'
-      ? 'battle-bully'
-      : this.encounter === 'ranked_first'
-        ? 'battle-ranked'
-        : this.encounter === 'proggithub_tutorial' || this.encounter === 'proggithub_random'
-          ? 'battle-proggithub'
-          : 'battle-nerd';
+    const battleSprites: Record<EncounterId, string> = {
+      bully_tutorial: 'battle-bully',
+      proggithub_tutorial: 'battle-proggithub',
+      proggithub_random: 'battle-proggithub',
+      ranked_first: 'battle-ranked',
+      nerd_first: 'battle-nerd',
+      dormitoriel_boss: 'battle-dormitoriel',
+      paprika_boss: 'battle-paprika',
+      ranked_first_boss: 'battle-ranked-first',
+      waterway_student: 'battle-waterway-student',
+      chamber_boss: 'battle-chamber',
+    };
+    const battleSprite = battleSprites[this.encounter];
     this.enemy = this.add.rectangle(480, 136, 78, 78, 0x090b12, 0);
     this.enemySprite = this.add.image(480, 148, battleSprite).setDisplaySize(100, 134);
     this.tweens.add({
@@ -141,6 +165,15 @@ export class BattleScene extends Phaser.Scene {
       fontFamily: 'monospace',
       fontSize: '15px',
     }).setOrigin(0.5);
+    if (this.isCampaignEncounter()) {
+      this.add.text(920, 30, '제안 시안', {
+        color: '#151923',
+        backgroundColor: '#f1c97b',
+        padding: { x: 8, y: 5 },
+        fontFamily: 'monospace',
+        fontSize: '13px',
+      }).setOrigin(1, 0);
+    }
 
     this.add.rectangle(480, 370, 760, 216, 0x111827)
       .setStrokeStyle(3, 0xf8fafc);
@@ -173,6 +206,21 @@ export class BattleScene extends Phaser.Scene {
     } else if (this.encounter === 'proggithub_random') {
       this.messageText.setText('프로깃허브가 복도에서 급히 지나가려 한다.');
       this.renderMenu();
+    } else if (this.encounter === 'dormitoriel_boss') {
+      this.messageText.setText('도미토리엘은 출구 앞을 지킨다. 공격 없이 자신의 길을 가겠다는 뜻을 전할 수 있다.');
+      this.renderMenu();
+    } else if (this.encounter === 'paprika_boss') {
+      this.messageText.setText('파프리카는 준비가 끝났는지 확인하려 한다. 실습의 목적을 이야기해 보자.');
+      this.renderMenu();
+    } else if (this.encounter === 'ranked_first_boss') {
+      this.messageText.setText('전교 1등은 쌍둥이와 나눈 상호작용을 공부 방해로 오해한다.');
+      this.renderMenu();
+    } else if (this.encounter === 'waterway_student') {
+      this.messageText.setText('수로에서 만난 학생이 물길을 살피다 주인공을 보고 멈춘다.');
+      this.renderMenu();
+    } else if (this.encounter === 'chamber_boss') {
+      this.messageText.setText('체임버쌤이 통로를 막는다. 정식 대치가 시작됐다.');
+      this.renderMenu();
     } else {
       this.messageText.setText('너드스타블룩이 복도를 막는다.');
       this.renderMenu();
@@ -180,6 +228,11 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private encounterName(): string {
+    if (this.encounter === 'dormitoriel_boss') return '교육복지실 출구';
+    if (this.encounter === 'paprika_boss') return '가정실 실습';
+    if (this.encounter === 'ranked_first_boss') return '폐자재 보관 구역';
+    if (this.encounter === 'waterway_student') return '물이 흐르는 구관';
+    if (this.encounter === 'chamber_boss') return '구관 대면';
     if (this.encounter === 'bully_tutorial') return '첫 만남';
     if (this.encounter === 'ranked_first') return '기초학력동';
     if (this.encounter === 'nerd_first') return '복도에서 만난 학생';
@@ -187,10 +240,23 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private encounterEnemyName(): string {
+    if (this.encounter === 'dormitoriel_boss') return '도미토리엘';
+    if (this.encounter === 'paprika_boss') return '파프리카';
+    if (this.encounter === 'ranked_first_boss') return '전교 1등';
+    if (this.encounter === 'waterway_student') return '수로 학생';
+    if (this.encounter === 'chamber_boss') return '체임버쌤';
     if (this.encounter === 'bully_tutorial') return '불리';
     if (this.encounter === 'ranked_first') return '전교 2등';
     if (this.encounter === 'nerd_first') return '너드스타블룩';
     return '프로깃허브';
+  }
+
+  private isCampaignEncounter(): boolean {
+    return this.encounter === 'dormitoriel_boss' ||
+      this.encounter === 'paprika_boss' ||
+      this.encounter === 'ranked_first_boss' ||
+      this.encounter === 'waterway_student' ||
+      this.encounter === 'chamber_boss';
   }
 
   update(time: number, delta: number): void {
@@ -225,6 +291,9 @@ export class BattleScene extends Phaser.Scene {
       } else if (time > this.invulnerableUntil &&
         Phaser.Math.Distance.Between(this.heart.x, this.heart.y, bullet.x, bullet.y) < 23) {
         this.hp = Math.max(0, this.hp - 5);
+        const state = loadGameState();
+        state.hp = this.hp;
+        saveGameState(state);
         this.invulnerableUntil = time + 650;
         this.updateStatus();
         gameAudio.play('damage');
@@ -251,9 +320,17 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private updateStatus(): void {
-    this.statusText.setText(this.encounter === 'nerd_first'
-      ? `HP ${this.hp}/20     호응 ${Math.min(this.positiveActs, 2)}/2     긴장 ${this.aggression}/3`
-      : `HP ${this.hp}/20`);
+    if (this.encounter === 'nerd_first') {
+      this.statusText.setText(
+        `HP ${this.hp}/20     호응 ${Math.min(this.positiveActs, 2)}/2     긴장 ${this.aggression}/3`,
+      );
+    } else if (this.encounter === 'ranked_first_boss') {
+      this.statusText.setText(
+        `HP ${this.hp}/20     대립 단계 ${this.rankedBossPhase + 1}/6`,
+      );
+    } else {
+      this.statusText.setText(`HP ${this.hp}/20`);
+    }
   }
 
   private confirmPressed(): boolean {
@@ -319,8 +396,230 @@ export class BattleScene extends Phaser.Scene {
       this.fightMarker.x = 230;
       this.fightDirection = 1;
     }
+    this.confirmFight();
+  }
+
+  private advanceCampaignAttack(): void {
+      if (this.encounter === 'ranked_first_boss') {
+        if (this.rankedBossPhase === 0) {
+          this.rankedBossPhase = 1;
+          this.messageText.setText('공격은 통하지 않았다. 전교 1등은 팬클럽을 불러 주인공을 몰아붙인다.');
+        } else if (this.rankedBossPhase === 1) {
+          this.messageText.setText('유도된 공격이 되돌아가며 팬클럽의 대열이 흐트러진다. 직접 해산을 설득할 수 있다.');
+        } else if (this.rankedBossPhase === 2) {
+          this.messageText.setText('팬클럽이 흩어졌다. 전교 1등은 책상 위 필기구를 들어 올린다.');
+        } else if (this.rankedBossPhase === 3) {
+          this.rankedBossPhase = 4;
+          this.messageText.setText('필기구가 바닥에 떨어졌다. 전교 1등은 더는 물러서지 않겠다고 말한다.');
+        } else if (this.rankedBossPhase === 4) {
+          this.rankedBossPhase = 5;
+          this.messageText.setText('너드스타블룩이 나타나 평소처럼 만화 이야기를 꺼낸다.');
+        } else {
+          this.messageText.setText('대치가 끝났지만, 전교 1등은 아직 대답을 기다린다.');
+        }
+        this.updateStatus();
+        if (this.rankedBossPhase === 3) {
+          this.startPattern();
+        } else {
+          this.startPattern();
+        }
+        return;
+      }
+
+      if (this.encounter === 'chamber_boss') {
+        this.messageText.setText('공격이 통로의 빛을 스치고 지나갔다. 체임버쌤의 표식이 다음 움직임을 예고한다.');
+      } else if (this.encounter === 'dormitoriel_boss') {
+        this.messageText.setText('도미토리엘은 다치지 않게 거리를 둔다. 공격으로 출구를 열 수는 없을 것 같다.');
+      } else if (this.encounter === 'waterway_student') {
+        this.messageText.setText('수로 학생은 공격을 피하고 물가 쪽으로 거리를 둔다.');
+      } else {
+        this.messageText.setText('파프리카는 준비대 쪽으로 물러나며 실습에 관해 다시 묻는다.');
+      }
+      this.aggression = Math.min(3, this.aggression + 1);
+      this.startPattern();
+    }
+
+    private chooseCampaignAct(label: string): void {
+      const state = loadGameState();
+      if (this.encounter === 'dormitoriel_boss') {
+        if (label === '내 길을 가고 싶다고 말한다') {
+          this.positiveActs += 1;
+          this.resolve = Math.min(100, this.resolve + 34);
+          state.storyEvents.push(`v6_1_12_will_${this.positiveActs}`);
+          const events = state.relationships.dormitoriel ?? [];
+          state.relationships.dormitoriel = [...new Set([...events, 'asserted_own_path'])];
+          this.messageText.setText(this.positiveActs >= 3
+            ? '도미토리엘은 주인공이 스스로 길을 고를 수 있다는 사실을 인정하기 시작한다.'
+            : `주인공은 자신의 길을 다시 말했다. (${this.positiveActs}/3)`);
+          this.mercyReady = this.positiveActs >= 3;
+        } else {
+          const events = state.relationships.dormitoriel ?? [];
+          state.relationships.dormitoriel = [...new Set([
+            ...events,
+            label === '걱정의 이유를 묻는다' ? 'asked_about_concern' : 'acknowledged_concern',
+          ])];
+          this.resolve = Math.min(100, this.resolve + 12);
+          this.messageText.setText(label === '걱정의 이유를 묻는다'
+            ? '도미토리엘은 바깥 구역의 위험을 설명하지만, 왜 출구를 막는지 망설인다.'
+            : '도미토리엘의 걱정을 인정했다. 그렇다고 자신의 선택을 포기한 것은 아니다.');
+        }
+        state.hp = this.hp;
+        saveGameState(state);
+        this.updateStatus();
+        this.startPattern();
+        return;
+      }
+
+      if (this.encounter === 'paprika_boss') {
+        this.positiveActs += 1;
+        this.resolve = Math.min(100, this.resolve + (label === '준비를 돕겠다고 한다' ? 42 : 25));
+        this.mercyReady = this.positiveActs >= 2;
+        state.hp = this.hp;
+        saveGameState(state);
+        this.messageText.setText(label === '실습 절차를 묻는다'
+          ? '파프리카는 순서를 설명한다. 설명이 길어지다 자신도 잠시 말을 멈춘다.'
+          : label === '준비를 돕겠다고 한다'
+            ? '주인공이 준비대를 돕자 파프리카의 표정이 누그러진다.'
+            : '파프리카는 다른 진로도 선택할 수 있다는 말을 곱씹는다.');
+        this.updateStatus();
+        this.startPattern();
+        return;
+      }
+
+      if (this.encounter === 'waterway_student') {
+        this.positiveActs += 1;
+        this.mercyReady = true;
+        state.hp = this.hp;
+        state.relationships.waterway_student = [...new Set([
+          ...(state.relationships.waterway_student ?? []),
+          label === '물살을 함께 살핀다' ? 'observed_water_together' : 'spoke_calmly',
+        ])];
+        saveGameState(state);
+        this.messageText.setText(label === '물살을 함께 살핀다'
+          ? '둘이 흐름을 살피자 학생은 길을 막으려던 것이 아니라고 말한다.'
+          : label === '먼저 지나가도 되는지 묻는다'
+            ? '학생은 한쪽으로 비켜서며 고개를 끄덕인다.'
+            : '학생은 수로의 흐름을 설명하고 한숨을 돌린다.');
+        this.startPattern();
+        return;
+      }
+
+      if (this.encounter === 'ranked_first_boss') {
+        if (this.rankedBossPhase === 0) {
+          this.rankedBossPhase = 1;
+          this.messageText.setText('전교 1등은 설명을 듣지 않고 팬클럽을 불러낸다.');
+        } else if (this.rankedBossPhase === 1) {
+          this.fanclubActions += 1;
+          if (this.fanclubActions >= 2) {
+            this.rankedBossPhase = 2;
+            this.messageText.setText('팬클럽은 서로 눈치를 보다가 흩어진다. 전교 1등은 필기구를 집어 든다.');
+          } else {
+            this.messageText.setText('팬클럽에게 멈춰 달라고 전했다. 아직 한 번 더 상황을 설명해야 한다.');
+          }
+        } else if (this.rankedBossPhase === 2) {
+          this.rankedBossPhase = 3;
+          this.messageText.setText('전교 1등은 필기구를 한꺼번에 날려 보낸다.');
+        } else if (this.rankedBossPhase === 3) {
+          this.rankedBossPhase = 4;
+          this.messageText.setText('필기구가 바닥에 흩어졌다. 전교 1등은 교착 상태라고 선언한다.');
+        } else if (this.rankedBossPhase === 4) {
+          this.rankedBossPhase = 5;
+          this.messageText.setText('너드스타블룩이 다가와 평소처럼 만화 이야기를 시작한다.');
+        } else {
+          this.finishCampaignEncounter();
+          return;
+        }
+        this.updateStatus();
+        state.hp = this.hp;
+        saveGameState(state);
+        this.startPattern();
+        return;
+      }
+
+      this.messageText.setText(label === '표식을 살핀다'
+        ? '바닥의 표식이 움직일 위치를 먼저 보여 준다.'
+        : label === '통로를 비켜 달라고 한다'
+          ? '체임버쌤은 주인공을 살피지만 통로를 비키지 않는다.'
+          : '주인공은 다음 움직임을 예측하며 앞으로 나아간다.');
+      this.startPattern();
+    }
+
+    private finishCampaignEncounter(): void {
+      this.phase = 'result';
+      this.clearMenu();
+      this.clearBullets();
+      const state = loadGameState();
+      state.hp = this.hp;
+      if (this.encounter === 'dormitoriel_boss') {
+        state.flags.dormitorielBossResolved = true;
+        state.sceneId = 'classroom_entry';
+        state.chapterId = 'classrooms';
+        state.spawnPosition = { sceneId: 'classroom_entry', x: 74, y: 350 };
+        state.storyEvents.push('v6_1_12_peace_resolved');
+        state.routeState = state.routeState === 'basic' && state.routeHint === 'peace'
+          ? 'pacifist_candidate'
+          : state.routeState;
+        state.relationships.dormitoriel = [...new Set([
+          ...(state.relationships.dormitoriel ?? []),
+          'accepted_player_choice',
+        ])];
+        this.messageText.setText('도미토리엘은 출구에서 물러난다. 주인공은 자신의 선택으로 다음 구역에 들어선다.');
+      } else if (this.encounter === 'paprika_boss') {
+        state.flags.paprikaBossResolved = true;
+        state.sceneId = 'old_entry';
+        state.chapterId = 'old_building';
+        state.spawnPosition = { sceneId: 'old_entry', x: 74, y: 350 };
+        state.storyEvents.push('v6_2_15_paprika_peace_resolved');
+        state.relationships.paprika = [...new Set([
+          ...(state.relationships.paprika ?? []),
+          'resolved_by_listening',
+        ])];
+        this.messageText.setText('파프리카는 실습실 쪽으로 물러나고, 구관으로 이어지는 문을 열어 준다.');
+      } else if (this.encounter === 'ranked_first_boss') {
+        const interruptedMassacre = applyFirstRankMercy(state);
+        if (interruptedMassacre) {
+          this.messageText.setText('너드스타블룩의 대화가 이어졌다. 전교 1등을 공격 없이 보내 몰살 진행이 중단됐다.');
+        } else {
+          this.messageText.setText('너드스타블룩의 일상적인 대화로 대치가 풀렸다. 조용한 물가로 이어진다.');
+        }
+      } else if (this.encounter === 'waterway_student') {
+        state.flags.waterStudentEncounterSeen = true;
+        state.sceneId = 'water_path';
+        state.chapterId = 'old_building';
+        state.spawnPosition = state.encounterReturn ?? {
+          sceneId: 'water_path',
+          x: 480,
+          y: 350,
+        };
+        state.storyEvents = [...new Set([
+          ...state.storyEvents,
+          'v6_3_14_waterway_encounter_resolved',
+        ])];
+        this.messageText.setText('수로 학생은 물길을 살피러 돌아간다. 주인공은 다시 통로를 따라간다.');
+      } else {
+        return;
+      }
+      if (!saveGameState(state)) {
+        this.messageText.setText('진행 저장에 실패했다. 브라우저 저장 공간을 확인해 주세요.');
+        return;
+      }
+      this.time.delayedCall(1550, () => {
+        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+          this.scene.start('CampaignScene');
+        });
+        this.cameras.main.fadeOut(220, 0, 0, 0);
+      });
+    }
+  private confirmFight(): void {
     if (!this.confirmPressed()) return;
     gameAudio.play('attack');
+
+    if (this.isCampaignEncounter()) {
+      this.fightMarker.destroy();
+      this.fightTarget.destroy();
+      this.advanceCampaignAttack();
+      return;
+    }
 
     if (this.encounter === 'ranked_first') {
       this.fightMarker.destroy();
@@ -398,6 +697,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.hp = Math.min(20, this.hp + 8);
+    state.hp = this.hp;
     state.flags.candy = false;
     saveGameState(state);
     gameAudio.play('heal');
@@ -474,6 +774,30 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private actLabels(): string[] {
+    if (this.encounter === 'dormitoriel_boss') {
+      return ['내 길을 가고 싶다고 말한다', '걱정의 이유를 묻는다', '걱정을 이해한다고 말한다'];
+    }
+    if (this.encounter === 'paprika_boss') {
+      return ['실습 절차를 묻는다', '준비를 돕겠다고 한다', '다른 진로도 존중해 달라고 한다'];
+    }
+    if (this.encounter === 'ranked_first_boss') {
+      if (this.rankedBossPhase === 1) {
+        return ['팬클럽에게 멈춰 달라고 한다', '전교 2등 이야기를 설명한다', '안전한 곳으로 물러난다'];
+      }
+      if (this.rankedBossPhase === 2) {
+        return ['필기구를 내려놓으라고 한다', '공격을 관찰한다', '침묵한다'];
+      }
+      if (this.rankedBossPhase === 4) {
+        return ['만화 이야기를 듣는다', '잠시 기다린다', '전교 1등에게 이유를 묻는다'];
+      }
+      return ['전교 2등과의 일을 설명한다', '상대의 이유를 묻는다', '상황을 관찰한다'];
+    }
+    if (this.encounter === 'waterway_student') {
+      return ['무슨 일인지 묻는다', '물살을 함께 살핀다', '먼저 지나가도 되는지 묻는다'];
+    }
+    if (this.encounter === 'chamber_boss') {
+      return ['표식을 살핀다', '통로를 비켜 달라고 한다', '계속 앞으로 나아간다'];
+    }
     if (this.encounter === 'ranked_first') return ['인사한다', '책 이야기를 묻는다', '길을 비켜달라고 한다'];
     if (this.encounter === 'proggithub_tutorial' || this.encounter === 'proggithub_random') {
       return ['인사한다', '길을 비켜달라고 부탁한다', '규칙을 묻는다'];
@@ -530,6 +854,18 @@ export class BattleScene extends Phaser.Scene {
     this.actTexts.forEach((text) => text.destroy());
     this.actTexts = [];
     const label = this.actLabels()[this.selectedAct];
+    if (this.isCampaignEncounter()) {
+      this.chooseCampaignAct(label);
+      return;
+    }
+    if (this.encounter === 'waterway_student') {
+      if (this.mercyReady) this.finishCampaignEncounter();
+      else {
+        this.messageText.setText('먼저 ACT로 말을 건네 보자.');
+        this.renderMenu();
+      }
+      return;
+    }
     if (this.encounter === 'ranked_first') {
       this.finishRanked(label);
       return;
@@ -592,6 +928,41 @@ export class BattleScene extends Phaser.Scene {
       this.finishRanked('인사하려 했다');
       return;
     }
+    if (this.encounter === 'dormitoriel_boss') {
+      if (this.positiveActs >= 3) this.finishCampaignEncounter();
+      else {
+        this.messageText.setText('도미토리엘은 아직 주인공의 결심을 확인하지 못했다. 자기 길을 가겠다는 뜻을 다시 전해 보자.');
+        this.renderMenu();
+      }
+      return;
+    }
+    if (this.encounter === 'paprika_boss') {
+      if (this.mercyReady) this.finishCampaignEncounter();
+      else {
+        this.messageText.setText('파프리카는 준비 과정에 대한 이야기를 더 듣고 싶어 한다.');
+        this.renderMenu();
+      }
+      return;
+    }
+    if (this.encounter === 'ranked_first_boss') {
+      if (this.rankedBossPhase === 4) {
+        this.rankedBossPhase = 5;
+        this.messageText.setText('너드스타블룩이 평소처럼 만화 이야기를 꺼낸다. 잠시 전투의 흐름이 끊겼다.');
+        this.updateStatus();
+        this.renderMenu();
+      } else if (this.rankedBossPhase === 5) {
+        this.finishCampaignEncounter();
+      } else {
+        this.messageText.setText('아직 대립이 끝나지 않았다. 상대가 무엇을 오해했는지 확인해 보자.');
+        this.renderMenu();
+      }
+      return;
+    }
+    if (this.encounter === 'chamber_boss') {
+      this.messageText.setText('체임버쌤은 통로를 계속 막고 있다. 이 대치는 이제 막 시작됐다.');
+      this.renderMenu();
+      return;
+    }
     if (this.encounter === 'proggithub_tutorial' || this.encounter === 'proggithub_random') {
       if (this.mercyReady) {
         if (this.encounter === 'proggithub_tutorial') this.finishProggithub();
@@ -643,7 +1014,17 @@ export class BattleScene extends Phaser.Scene {
         ? 5
         : this.encounter === 'nerd_first'
           ? Math.max(3, 7 + this.aggression * 2 - (this.mercyReady ? 3 : 0))
-          : 0;
+          : this.encounter === 'dormitoriel_boss'
+            ? 5
+            : this.encounter === 'paprika_boss'
+              ? 7
+              : this.encounter === 'ranked_first_boss'
+                ? this.rankedBossPhase === 1 ? 8 : this.rankedBossPhase === 3 ? 9 : 4
+                : this.encounter === 'waterway_student'
+                  ? 4
+                : this.encounter === 'chamber_boss'
+                  ? 8
+                  : 0;
     for (let i = 0; i < count; i += 1) {
       let key = 'projectile-paper';
       let x = 850;
@@ -663,6 +1044,44 @@ export class BattleScene extends Phaser.Scene {
         y = 300 + i * 31;
         vx = -3.4;
         vy = i % 2 === 0 ? 0.32 : -0.32;
+      } else if (this.encounter === 'dormitoriel_boss') {
+        key = 'projectile-sigil';
+        x = i % 2 === 0 ? 140 : 820;
+        y = 290 + Math.floor(i / 2) * 44;
+        vx = i % 2 === 0 ? 2.45 : -2.45;
+        vy = Math.sin(i * 1.2) * 0.55;
+      } else if (this.encounter === 'paprika_boss') {
+        key = 'projectile-utensil';
+        x = 850;
+        y = 294 + (i % 4) * 43;
+        vx = -2.8 - (i % 3) * 0.3;
+        vy = (i % 2 === 0 ? 1 : -1) * 0.52;
+        spin = i % 2 === 0 ? 1.5 : -1.5;
+      } else if (this.encounter === 'ranked_first_boss' && this.rankedBossPhase === 3) {
+        key = 'projectile-stationery';
+        x = 175 + (i % 9) * 76;
+        y = 270;
+        vx = (this.heart.x - x) * 0.004;
+        vy = 2.5 + (i % 3) * 0.38;
+        spin = i % 2 === 0 ? 2 : -2;
+      } else if (this.encounter === 'ranked_first_boss') {
+        key = 'projectile-comic';
+        x = i % 2 === 0 ? 850 : 110;
+        y = 296 + (i % 4) * 40;
+        vx = i % 2 === 0 ? -3.15 : 3.15;
+        vy = (i % 2 === 0 ? 1 : -1) * 0.36;
+      } else if (this.encounter === 'chamber_boss') {
+        key = 'projectile-sigil';
+        x = 850;
+        y = 294 + (i % 4) * 42;
+        vx = -3.1;
+        vy = (this.heart.y - y) * 0.007;
+      } else if (this.encounter === 'waterway_student') {
+        key = i % 2 === 0 ? 'projectile-sigil' : 'projectile-paper';
+        x = i % 2 === 0 ? 850 : 110;
+        y = 302 + (i % 3) * 44;
+        vx = i % 2 === 0 ? -2.6 : 2.6;
+        vy = i % 2 === 0 ? 0.5 : -0.5;
       } else {
         key = 'projectile-comic';
         x = 180 + (i % 7) * 100;
@@ -683,6 +1102,11 @@ export class BattleScene extends Phaser.Scene {
     if (this.phase !== 'pattern') return;
     this.clearBullets();
     this.clearPatternHelp();
+    if (this.encounter === 'ranked_first_boss' && this.rankedBossPhase === 3) {
+      this.rankedBossPhase = 4;
+      this.messageText.setText('필기구 공격이 멈췄다. 전교 1등은 대치가 끝나지 않았다고 말한다.');
+      this.updateStatus();
+    }
     this.phase = 'menu';
     this.renderMenu();
   }
@@ -778,11 +1202,12 @@ export class BattleScene extends Phaser.Scene {
     const state = loadGameState();
     state.flags.nerdFirstEncounter = true;
     state.routeHint = attacked ? 'violent' : this.positiveActs >= 2 ? 'peace' : 'mixed';
-    state.sceneId = 'nerd';
-    if (state.encounterReturn) state.spawnPosition = state.encounterReturn;
+    state.chapterId = 'opening';
+    state.sceneId = 'dorm_room';
+    state.spawnPosition = { sceneId: 'dorm_room', x: 140, y: 350 };
+    state.storyEvents = [...new Set([...state.storyEvents, 'v6_1_7_complete'])];
     saveGameState(state);
-    this.registry.set('completedEncounter', 'nerd_first');
-    this.transitionToSchool(2200);
+    this.transitionToCampaign(2200);
   }
 
   private handleDefeat(): void {
@@ -823,6 +1248,15 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  private transitionToCampaign(delay: number): void {
+    this.time.delayedCall(delay, () => {
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.scene.start('CampaignScene');
+      });
+      this.cameras.main.fadeOut(220, 0, 0, 0);
+    });
+  }
+
   private clearBullets(): void {
     this.bullets.forEach((bullet) => bullet.destroy());
     this.bullets = [];
@@ -830,7 +1264,18 @@ export class BattleScene extends Phaser.Scene {
 
   private showPatternHelp(): void {
     this.clearPatternHelp();
-    this.patternHelp = this.add.text(480, 468, '← ↑ ↓ → 이동 · 탄환을 피해라', {
+    const guidance = this.encounter === 'dormitoriel_boss'
+      ? '← ↑ ↓ → 이동 · 따뜻한 빛의 틈을 살펴라'
+      : this.encounter === 'paprika_boss'
+        ? '← ↑ ↓ → 이동 · 준비대 도구가 지나갈 자리를 피한다'
+        : this.encounter === 'ranked_first_boss'
+          ? this.rankedBossPhase === 3
+            ? '← ↑ ↓ → 이동 · 필기구가 내려올 위치를 살펴라'
+            : '← ↑ ↓ → 이동 · 유도된 공격 사이를 피한다'
+          : this.encounter === 'chamber_boss'
+            ? '← ↑ ↓ → 이동 · 표식이 사라지기 전에 벗어나라'
+            : '← ↑ ↓ → 이동 · 탄환을 피해라';
+    this.patternHelp = this.add.text(480, 468, guidance, {
       color: '#94a3b8',
       fontFamily: 'monospace',
       fontSize: '13px',

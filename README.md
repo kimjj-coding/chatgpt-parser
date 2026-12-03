@@ -1,16 +1,17 @@
 # UNDERFAIL
 
-학교를 배경으로 한 장편 2D 웹 RPG 기획 및 개발 저장소입니다.
-현재 단계는 **교육복지반 초반 수직 슬라이스의 플레이 품질을 검수하는 단계**이며, 승인되지 않은 창작 설정은 문서에서 `Proposal`로 표시합니다. 아직 상업 출시 가능한 완성작은 아닙니다.
+학교를 배경으로 한 2D 웹 RPG 프로토타입입니다. 교육복지반 오프닝과 체임버쌤 첫 대면 구간을 잇는 탐험 캠페인 초안을 개발 중이며, 승인되지 않은 창작 설정은 `Proposal`로 표시합니다. 아직 전체 구간이 구현되지 않았고 상업 출시 가능한 완성작도 아닙니다.
 
 ## 프로젝트 상태
 
-- 현재 단계: Phaser 기반 오프닝 플레이어블 수직 슬라이스
+- 현재 단계: Phaser 기반 오프닝과 후속 캠페인 프로토타입
 - 주요 스토리 기준서: [docs/UNDERFAIL_INTEGRATED_STORY_CANON.md](docs/UNDERFAIL_INTEGRATED_STORY_CANON.md)
 - 원작 장면·분기·대화 기능 기준: [undertale_start_to_undyne_dialogue_index_ko.md](undertale_start_to_undyne_dialogue_index_ko.md)
 - 창작 결정 워크북: [CREATIVE_DECISION_WORKBOOK.md](CREATIVE_DECISION_WORKBOOK.md)
 - 제작자 개입 및 직접 결정: [STORY_CONTROL_PANEL.md](STORY_CONTROL_PANEL.md)
-- 실행 가능한 게임: 이름 입력, 프롤로그, 방 이동, 조사·대화 선택지, 퍼즐, 체크포인트, 초반 전투, 장면별 오리지널 신스 음악·효과음, 캐릭터·배경 애니메이션
+- 실행 가능한 게임: 이름 입력, 프롤로그, 캠페인 방 이동, 조사·대화 선택지, 일부 퍼즐·전투, 장면별 오리지널 신스 음악·효과음, 기본 캐릭터·배경 모션
+- 캠페인 구현 현황과 누락: [docs/V6_CAMPAIGN_IMPLEMENTATION_STATUS.md](docs/V6_CAMPAIGN_IMPLEMENTATION_STATUS.md)
+- 에셋 출처·라이선스 기록: [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md)
 - 게임 로직·기술 심층 보고서: [docs/UNDERFAIL_SYSTEMS_TECHNICAL_REPORT.md](docs/UNDERFAIL_SYSTEMS_TECHNICAL_REPORT.md)
 - 기술 선택 및 외부 소스 정책: [docs/TECHNOLOGY_DECISION.md](docs/TECHNOLOGY_DECISION.md)
 - 구현 순서: [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md)
@@ -29,7 +30,7 @@
 
 ## 출시 준비 상태
 
-현재 결과물은 초반부의 품질을 검수하기 위한 데모 슬라이스입니다. 판매 전에는 승인된 전체 스토리와 엔딩, 정식 아트·애니메이션·음향, 장비·저장 데이터의 완성형 시스템, 접근성·기기별 QA, 상업 배포 및 라이선스 검토가 추가로 필요합니다. 빌드와 저장 상태 테스트는 GitHub Actions의 `Quality checks`에서도 실행됩니다.
+현재 결과물은 일부 구간만 연결한 프로토타입입니다. README의 실행 가능 목록은 전체 v6 이벤트가 구현되었다는 뜻이 아닙니다. 판매 전에는 승인된 전체 스토리와 엔딩, 정식 아트·애니메이션·음향, 완성형 전투·저장 시스템, 접근성·기기별 QA, 상업 배포 및 모든 에셋의 라이선스 검토가 추가로 필요합니다. 빌드와 저장 상태 테스트는 GitHub Actions의 `Quality checks`에서도 실행됩니다.
 
 ## 가장 빠른 스토리 진행 방법
 

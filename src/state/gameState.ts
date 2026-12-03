@@ -1,4 +1,10 @@
 export type RouteHint = 'peace' | 'mixed' | 'violent';
+export type RouteState =
+  | 'basic'
+  | 'pacifist_candidate'
+  | 'massacre_progress'
+  | 'massacre_broken';
+export type CampaignChapter = 'opening' | 'classrooms' | 'old_building';
 
 export type WorldPosition = {
   sceneId: string;
@@ -7,13 +13,18 @@ export type WorldPosition = {
 };
 
 export type GameState = {
-  schemaVersion: 1;
-  chapterId: 'opening';
+  schemaVersion: 2;
+  chapterId: CampaignChapter;
   sceneId: string;
   playerName: string;
   prologueIndex: number;
   recordRisk: number;
   routeHint: RouteHint;
+  routeState: RouteState;
+  hp: number;
+  inventory: string[];
+  storyEvents: string[];
+  relationships: Record<string, string[]>;
   checkpoint?: WorldPosition;
   spawnPosition?: WorldPosition;
   encounterReturn?: WorldPosition;
@@ -25,6 +36,15 @@ export type GameState = {
 };
 
 const STORAGE_KEY = 'underfail-save-v1';
+const MAX_HP = 20;
+
+const routeStates = new Set<RouteState>([
+  'basic',
+  'pacifist_candidate',
+  'massacre_progress',
+  'massacre_broken',
+]);
+const chapters = new Set<CampaignChapter>(['opening', 'classrooms', 'old_building']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -39,15 +59,37 @@ function readPosition(value: unknown): WorldPosition | undefined {
 
 export function createInitialState(): GameState {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     chapterId: 'opening',
     sceneId: 'title',
     playerName: '',
     prologueIndex: 0,
     recordRisk: 0,
     routeHint: 'peace',
+    routeState: 'basic',
+    hp: MAX_HP,
+    inventory: [],
+    storyEvents: [],
+    relationships: {},
     flags: {},
   };
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((entry): entry is string =>
+    typeof entry === 'string' && entry.length <= 100))];
+}
+
+function readRelationships(value: unknown): Record<string, string[]> {
+  if (!isRecord(value)) return {};
+  const relationships: Record<string, string[]> = {};
+  for (const [characterId, events] of Object.entries(value)) {
+    if (/^[a-z][a-z0-9_]{0,79}$/.test(characterId)) {
+      relationships[characterId] = stringList(events);
+    }
+  }
+  return relationships;
 }
 
 export function loadGameState(): GameState {
@@ -55,7 +97,7 @@ export function loadGameState(): GameState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialState();
     const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || parsed.schemaVersion !== 1) {
+    if (!isRecord(parsed) || (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2)) {
       console.warn('UNDERFAIL: 저장 데이터 형식이 맞지 않아 새 진행을 시작합니다.');
       return createInitialState();
     }
@@ -72,6 +114,9 @@ export function loadGameState(): GameState {
       : initial.routeHint;
     return {
       ...initial,
+      chapterId: typeof parsed.chapterId === 'string' && chapters.has(parsed.chapterId as CampaignChapter)
+        ? parsed.chapterId as CampaignChapter
+        : initial.chapterId,
       sceneId: typeof parsed.sceneId === 'string' ? parsed.sceneId : initial.sceneId,
       playerName: typeof parsed.playerName === 'string' ? parsed.playerName.slice(0, 6) : '',
       prologueIndex: typeof parsed.prologueIndex === 'number' && Number.isFinite(parsed.prologueIndex)
@@ -81,6 +126,16 @@ export function loadGameState(): GameState {
         ? Math.max(0, parsed.recordRisk)
         : initial.recordRisk,
       routeHint,
+      routeState: parsed.schemaVersion === 2 &&
+        typeof parsed.routeState === 'string' && routeStates.has(parsed.routeState as RouteState)
+        ? parsed.routeState as RouteState
+        : 'basic',
+      hp: typeof parsed.hp === 'number' && Number.isFinite(parsed.hp)
+        ? Math.max(1, Math.min(MAX_HP, Math.floor(parsed.hp)))
+        : MAX_HP,
+      inventory: stringList(parsed.inventory),
+      storyEvents: stringList(parsed.storyEvents),
+      relationships: readRelationships(parsed.relationships),
       checkpoint: readPosition(parsed.checkpoint),
       spawnPosition: readPosition(parsed.spawnPosition),
       encounterReturn: readPosition(parsed.encounterReturn),

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { gameAudio } from './audio/gameAudio';
 import { SchoolScene } from './scenes/SchoolScene';
 import { BattleScene } from './scenes/BattleScene';
+import { CampaignScene } from './scenes/CampaignScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -10,7 +11,7 @@ const config: Phaser.Types.Core.GameConfig = {
   height: 540,
   backgroundColor: '#10131c',
   pixelArt: true,
-  scene: [SchoolScene, BattleScene],
+  scene: [SchoolScene, CampaignScene, BattleScene],
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
